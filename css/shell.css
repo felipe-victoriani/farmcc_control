@@ -248,24 +248,7 @@ body.is-offline .app-layout {
   color: var(--color-info);
 }
 
-/* ----------------------------------------------------------
-   Input group (senha + botão mostrar)
----------------------------------------------------------- */
-.input-group {
-  display: flex;
-  gap: 0;
-}
-
-.input-group .form-input {
-  border-radius: var(--radius-md) 0 0 var(--radius-md);
-  flex: 1;
-}
-
-.input-group .btn-secondary {
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  border-left: none;
-  padding: 0 var(--space-3);
-}
+/* Input group (senha + botão mostrar): movido para components.css */
 
 /* ----------------------------------------------------------
    Botão link

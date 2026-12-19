@@ -21,7 +21,8 @@
       "package-lock.json",
       "js/seed.js",
       "js/core/firebase-config-local.js",
-      "tests/**"
+      "tests/**",
+      "vitest.config.js"
     ],
     "rewrites": [
       {

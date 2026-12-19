@@ -14,3 +14,4 @@ js/seed.js
 js/core/firebase-config-local.js
 js/core/firebase-config-local.template.js
 tests/
+vitest.config.js

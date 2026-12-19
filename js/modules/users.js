@@ -236,6 +236,7 @@ export async function renderUsersModule() {
           // Edição — apenas atualiza o perfil no banco
           await dbUpdate("users", editUid, data);
           showToast("success", "Usuário atualizado!");
+          await auditarUsuario("UPDATE_USER", editUid, data);
         } else {
           // Novo usuário — cria conta no Firebase Auth via REST API
           if (!senha || senha.length < 6) {
@@ -245,6 +246,7 @@ export async function renderUsersModule() {
           }
           const uid = await createFirebaseAuthUser(email, senha);
           await dbSet(`users/${uid}`, { ...data, criadoEm: Date.now() });
+          await auditarUsuario("CREATE_USER", uid, data);
           showToast(
             "success",
             "Usuário criado com acesso ao sistema!",
@@ -265,6 +267,27 @@ export async function renderUsersModule() {
  * Cria uma conta no Firebase Authentication via REST API.
  * Não afeta a sessão do usuário atual.
  */
+/**
+ * Registra na trilha de auditoria a criação/edição de um usuário.
+ * Grava nome, perfil e situação — não grava senha nem e-mail (minimização, LGPD).
+ * Falha na auditoria não desfaz o cadastro: só avisa no console.
+ */
+async function auditarUsuario(action, uid, data) {
+  const profile = getSessionProfile();
+  try {
+    await auditLog({
+      uid: profile?.uid || "",
+      userName: profile?.nome || "",
+      action,
+      module: "users",
+      recordId: uid,
+      details: `${action === "CREATE_USER" ? "Usuário criado" : "Usuário editado"}: ${data.nome} — perfil ${data.role} — ${data.ativo ? "ativo" : "inativo"}`,
+    });
+  } catch (e) {
+    console.warn("[Users] Falha ao auditar", action, e);
+  }
+}
+
 async function createFirebaseAuthUser(email, password) {
   const API_KEY = firebaseConfig.apiKey;
   const res = await fetch(

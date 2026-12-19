@@ -82,6 +82,25 @@ export function diasRestantes(validade) {
 }
 
 /**
+ * Diz se um lote está vencido numa data de referência.
+ * O lote vale até o FIM do dia da validade: vence no dia seguinte.
+ * Sem validade informada, não há como afirmar vencimento (retorna false).
+ * @param {string|number|Date} validade - "YYYY-MM-DD", timestamp ou Date
+ * @param {Date} [referencia=new Date()] - data de comparação (injetável para testes)
+ * @returns {boolean}
+ */
+export function estaVencido(validade, referencia = new Date()) {
+  if (!validade) return false;
+  const d = parseDateLocal(validade);
+  if (isNaN(d.getTime())) return false;
+  // Compara só a data (meia-noite local), ignorando horas
+  const ref = new Date(referencia);
+  ref.setHours(0, 0, 0, 0);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime() < ref.getTime();
+}
+
+/**
  * Classifica a validade por urgência
  * @param {string|number} validade
  * @returns {'expired'|'urgent'|'warning'|'ok'}

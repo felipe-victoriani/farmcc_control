@@ -627,6 +627,21 @@
   text-decoration: underline;
 }
 
+/* Link da documentação técnica no rodapé (mesmo estilo do que havia no login):
+   ícone + texto alinhados, ícone sem encolher em espaço apertado */
+.footer-docs-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.footer-docs-link svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
 /* ============================================================
    TELA DE LOGIN
    ============================================================ */

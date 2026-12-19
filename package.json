@@ -4,11 +4,13 @@
     "firebase": "^12.15.0"
   },
   "devDependencies": {
-    "firebase-admin": "^14.1.0",
     "@firebase/rules-unit-testing": "^5.0.0",
-    "firebase-tools": "^13.0.0"
+    "firebase-admin": "^14.1.0",
+    "firebase-tools": "^13.0.0",
+    "vitest": "^5.1.2"
   },
   "scripts": {
+    "test": "vitest run",
     "test:rules": "firebase emulators:exec --only database --project demo-farmacc \"node tests/rules.test.mjs\""
   }
 }

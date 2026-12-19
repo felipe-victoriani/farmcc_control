@@ -32,6 +32,7 @@ import {
   formatNumber,
   textoDiasRestantes,
   diasRestantes,
+  estaVencido,
   escapeHtml,
   friendlyError,
 } from "../shared/utils.js";
@@ -582,6 +583,7 @@ async function addMedicationRow(preselectedMedId = null) {
         data-unidade="${lote.unidade}" 
         data-lista="${lote.medicamentoLista}" 
         data-lote="${escapeHtml(lote.numeroLote)}" 
+        data-validade="${escapeHtml(lote.validade || "")}" 
         ${lote.medicamentoId === preselectedMedId ? "selected" : ""}>
         ${escapeHtml(lote.medicamentoNome)} — ${lote.medicamentoLista} — 📦 ${escapeHtml(lote.numeroLote)}${validadeTexto} ${alertaVenc}
       </option>`;
@@ -726,9 +728,10 @@ function getMedicationsFromRows() {
         quantidade: parseInt(quantityInput.value) || 0,
       };
 
-      // Se for saída, incluir o lote do data-attribute
+      // Se for saída, incluir o lote e a validade do lote (data-attributes)
       if (isSaida && selectedOption.dataset.lote) {
         medData.numeroLote = selectedOption.dataset.lote;
+        medData.validade = selectedOption.dataset.validade || null;
       }
 
       medications.push(medData);
@@ -829,6 +832,17 @@ async function saveMovement(formData) {
         setErr(
           "err-mov-medications",
           `${med.nome}: Estoque insuficiente. Disponível: ${med.qtdAtual}.`,
+        );
+        btn.disabled = false;
+        btn.innerHTML = `${icon("check", "icon icon-sm")} Registrar`;
+        return;
+      }
+
+      // Bloquear saída de lote vencido (a validade vem da entrada do lote)
+      if (tipo === "saida" && estaVencido(med.validade)) {
+        setErr(
+          "err-mov-medications",
+          `${med.nome} — lote ${med.numeroLote || "?"} vencido em ${formatDate(med.validade)}. Saída bloqueada: registre como perda/descarte.`,
         );
         btn.disabled = false;
         btn.innerHTML = `${icon("check", "icon icon-sm")} Registrar`;

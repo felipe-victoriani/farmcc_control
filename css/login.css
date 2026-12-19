@@ -1,0 +1,224 @@
+/* =============================================================
+   FarmaCC Pro — login.css
+   Estilos exclusivos da página de login (index.html).
+   Antes ficavam num <style> inline no HTML.
+   ============================================================= */
+
+/* Grade de duas colunas: marca (esq.) + formulário (dir.) */
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+/* No celular some o painel de marca; o formulário ocupa tudo */
+@media (max-width: 768px) {
+  .login-page {
+    grid-template-columns: 1fr;
+  }
+  .login-left {
+    display: none;
+  }
+}
+
+/* ---------- Painel esquerdo (marca) ---------- */
+.login-left {
+  background: linear-gradient(135deg, var(--color-sidebar) 0%, #0f172a 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: var(--space-12);
+  text-align: center;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Textura sutil de cruzes ao fundo */
+.login-left::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+
+.login-brand {
+  position: relative;
+  margin-bottom: var(--space-12);
+}
+
+.login-brand-icon {
+  width: 72px;
+  height: 72px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto var(--space-4);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+.login-brand-icon svg {
+  width: 36px;
+  height: 36px;
+  stroke: #fff;
+  stroke-width: 1.8;
+}
+
+.login-brand-name {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+
+.login-brand-sub {
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.7);
+  margin-top: var(--space-1);
+}
+
+.login-features {
+  list-style: none;
+  text-align: left;
+  max-width: 320px;
+  position: relative;
+}
+
+.login-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.login-features li:last-child {
+  border-bottom: none;
+}
+
+.login-feature-icon {
+  width: 32px;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.login-feature-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke: rgba(255, 255, 255, 0.8);
+}
+
+.login-feature-text strong {
+  display: block;
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 2px;
+}
+
+.login-seals {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: var(--space-8);
+  position: relative;
+}
+
+.login-seal {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.75);
+  letter-spacing: 0.05em;
+}
+
+/* ---------- Painel direito (formulário) ---------- */
+.login-right {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: var(--space-8);
+  background: var(--color-bg);
+}
+
+.login-form-wrapper {
+  width: 100%;
+  max-width: 400px;
+}
+
+.login-form-header {
+  margin-bottom: var(--space-8);
+}
+
+.login-form-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--color-text);
+  letter-spacing: -0.03em;
+}
+
+.login-form-sub {
+  font-size: 0.875rem;
+  color: var(--color-text-2);
+  margin-top: var(--space-1);
+}
+
+/* Linha "Senha ........ Esqueceu a senha?" — o botão fica FORA do <label> */
+.login-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.login-label-row .form-label {
+  margin-bottom: 0;
+}
+
+/* Área de toque mínima de 44px no link, sem mudar o visual */
+.login-forgot {
+  min-height: 44px;
+}
+
+/* Botão Entrar: altura confortável e espaço do campo acima */
+.login-submit {
+  margin-top: var(--space-2);
+  min-height: 44px;
+}
+
+/* Spinner do botão Entrar (some/aparece via .hidden) */
+.login-spinner {
+  animation: spin 1s linear infinite;
+}
+
+/* Botão em carregamento: não aceita novo clique */
+#btn-login.loading {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* Aviso de uso restrito / LGPD */
+.login-footer-lgpd {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  font-size: 0.75rem;
+  color: var(--color-text-2);
+  text-align: center;
+  line-height: 1.5;
+}

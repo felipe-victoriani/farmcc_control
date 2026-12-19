@@ -487,6 +487,11 @@ async function renderFooter() {
       </div>
       <div class="footer-right">
         ${s.responsavelTecnico ? `<span>RT: ${escapeHtml(s.responsavelTecnico)} — CRF: ${escapeHtml(s.crfNumero || "—")}</span><span class="footer-sep">·</span>` : ""}
+        <a href="docs/documentacao-tecnica.html" target="_blank" rel="noopener noreferrer" class="footer-link footer-docs-link">
+          ${icon("clipboard", "icon icon-sm")}
+          <span>Documentação técnica e conformidade</span>
+        </a>
+        <span class="footer-sep">·</span>
         <span>v1.0 · Port. 344/98 · RDC 222/2018</span>
       </div>
     `;

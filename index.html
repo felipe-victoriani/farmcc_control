@@ -13,7 +13,7 @@
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self' https://*.firebaseio.com https://*.googleapis.com https://*.gstatic.com;
-             script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.googleapis.com https://*.firebaseio.com;
+             script-src 'self' https://www.gstatic.com https://www.googleapis.com https://*.firebaseio.com;
              style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
              font-src 'self' https://fonts.gstatic.com;
              img-src 'self' data:;
@@ -34,203 +34,7 @@
     <link rel="stylesheet" href="css/components.css" />
     <link rel="stylesheet" href="css/layout.css" />
 
-    <style>
-      /* Estilos específicos da página de login */
-      .login-page {
-        min-height: 100vh;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-      }
-
-      @media (max-width: 768px) {
-        .login-page {
-          grid-template-columns: 1fr;
-        }
-        .login-left {
-          display: none;
-        }
-      }
-
-      /* Painel esquerdo */
-      .login-left {
-        background: linear-gradient(
-          135deg,
-          var(--color-sidebar) 0%,
-          #0f172a 100%
-        );
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        padding: var(--space-12);
-        text-align: center;
-        color: #fff;
-        position: relative;
-        overflow: hidden;
-      }
-
-      .login-left::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
-      }
-
-      .login-brand {
-        position: relative;
-        margin-bottom: var(--space-12);
-      }
-
-      .login-brand-icon {
-        width: 72px;
-        height: 72px;
-        background: rgba(255, 255, 255, 0.12);
-        border-radius: 20px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin: 0 auto var(--space-4);
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-      }
-
-      .login-brand-icon svg {
-        width: 36px;
-        height: 36px;
-        stroke: #fff;
-        stroke-width: 1.8;
-      }
-
-      .login-brand-name {
-        font-size: 2rem;
-        font-weight: 800;
-        letter-spacing: -0.03em;
-        color: #fff;
-      }
-
-      .login-brand-sub {
-        font-size: 0.875rem;
-        color: rgba(255, 255, 255, 0.6);
-        margin-top: var(--space-1);
-      }
-
-      .login-features {
-        list-style: none;
-        text-align: left;
-        max-width: 320px;
-        position: relative;
-      }
-
-      .login-features li {
-        display: flex;
-        align-items: flex-start;
-        gap: var(--space-3);
-        padding: var(--space-3) 0;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        font-size: 0.875rem;
-        color: rgba(255, 255, 255, 0.85);
-      }
-
-      .login-features li:last-child {
-        border-bottom: none;
-      }
-
-      .login-feature-icon {
-        width: 32px;
-        height: 32px;
-        background: rgba(255, 255, 255, 0.1);
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-      }
-
-      .login-feature-icon svg {
-        width: 16px;
-        height: 16px;
-        stroke: rgba(255, 255, 255, 0.8);
-      }
-
-      .login-feature-text strong {
-        display: block;
-        font-weight: 600;
-        color: #fff;
-        margin-bottom: 2px;
-      }
-
-      .login-seals {
-        display: flex;
-        gap: var(--space-3);
-        flex-wrap: wrap;
-        justify-content: center;
-        margin-top: var(--space-8);
-        position: relative;
-      }
-
-      .login-seal {
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-radius: var(--radius-md);
-        padding: var(--space-2) var(--space-3);
-        font-size: 0.7rem;
-        font-weight: 600;
-        color: rgba(255, 255, 255, 0.7);
-        letter-spacing: 0.05em;
-      }
-
-      /* Painel direito */
-      .login-right {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        padding: var(--space-8);
-        background: var(--color-bg);
-      }
-
-      .login-form-wrapper {
-        width: 100%;
-        max-width: 400px;
-      }
-
-      .login-form-header {
-        margin-bottom: var(--space-8);
-      }
-
-      .login-form-title {
-        font-size: 1.75rem;
-        font-weight: 800;
-        color: var(--color-text);
-        letter-spacing: -0.03em;
-      }
-
-      .login-form-sub {
-        font-size: 0.875rem;
-        color: var(--color-text-secondary);
-        margin-top: var(--space-1);
-      }
-
-      .login-footer-lgpd {
-        margin-top: var(--space-6);
-        padding-top: var(--space-4);
-        border-top: 1px solid var(--color-border);
-        font-size: 0.75rem;
-        color: var(--color-text-muted);
-        text-align: center;
-        line-height: 1.5;
-      }
-
-      .login-footer-lgpd a {
-        color: var(--color-primary);
-      }
-
-      /* Botão com loading */
-      #btn-login.loading {
-        opacity: 0.7;
-        pointer-events: none;
-      }
-    </style>
+    <link rel="stylesheet" href="css/login.css" />
   </head>
   <body>
     <div class="login-page" id="login-page">
@@ -252,7 +56,8 @@
               />
             </svg>
           </div>
-          <h1 class="login-brand-name">FarmaCC Pro</h1>
+          <!-- Painel decorativo (aria-hidden): o título da página é o h1 do formulário -->
+          <p class="login-brand-name">FarmaCC Pro</p>
           <p class="login-brand-sub">
             Sistema de Gestão de Farmácia para Centro Cirúrgico
           </p>
@@ -336,7 +141,7 @@
       <main class="login-right">
         <div class="login-form-wrapper">
           <div class="login-form-header">
-            <h2 class="login-form-title">Acesso ao Sistema</h2>
+            <h1 class="login-form-title">Acesso ao sistema</h1>
             <p class="login-form-sub">
               Restrito a profissionais autorizados pela instituição
             </p>
@@ -350,7 +155,7 @@
             aria-live="polite"
           ></div>
 
-          <form id="form-login" novalidate autocomplete="off">
+          <form id="form-login" novalidate>
             <div class="form-group">
               <label class="form-label" for="login-email"
                 >E-mail institucional</label
@@ -362,24 +167,26 @@
                 class="form-input"
                 required
                 autocomplete="username"
+                spellcheck="false"
                 placeholder="seu.email@instituicao.br"
-                aria-describedby="login-error"
+                aria-describedby="err-login-email login-error"
               />
-              <span class="form-error" id="err-login-email"></span>
+              <!-- role=alert: o erro do campo é lido assim que aparece -->
+              <span class="form-error" id="err-login-email" role="alert"></span>
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="login-password">
-                Senha
+              <!-- Botão "Esqueceu" fica fora do <label>, ao lado dele -->
+              <div class="login-label-row">
+                <label class="form-label" for="login-password">Senha</label>
                 <button
                   type="button"
                   id="btn-forgot"
-                  class="btn btn-link btn-sm"
-                  style="float: right; margin-top: -2px"
+                  class="btn btn-link btn-sm login-forgot"
                 >
                   Esqueceu a senha?
                 </button>
-              </label>
+              </div>
               <div class="input-group">
                 <input
                   type="password"
@@ -390,15 +197,18 @@
                   autocomplete="current-password"
                   placeholder="••••••••"
                   minlength="6"
+                  aria-describedby="err-login-pass"
                 />
                 <button
                   type="button"
                   id="btn-toggle-pass"
                   class="btn btn-secondary"
-                  aria-label="Mostrar/ocultar senha"
+                  aria-label="Mostrar senha"
+                  aria-pressed="false"
                 >
                   <svg
                     id="icon-eye"
+                    aria-hidden="true"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke-width="1.5"
@@ -425,7 +235,8 @@
                     stroke="currentColor"
                     width="16"
                     height="16"
-                    style="display: none"
+                    class="hidden"
+                    aria-hidden="true"
                   >
                     <path
                       stroke-linecap="round"
@@ -435,10 +246,10 @@
                   </svg>
                 </button>
               </div>
-              <span class="form-error" id="err-login-pass"></span>
+              <span class="form-error" id="err-login-pass" role="alert"></span>
             </div>
 
-            <button type="submit" id="btn-login" class="btn btn-primary w-full">
+            <button type="submit" id="btn-login" class="btn btn-primary w-full login-submit">
               <span id="btn-login-text">Entrar</span>
               <svg
                 id="btn-login-spinner"
@@ -448,7 +259,8 @@
                 stroke="currentColor"
                 width="16"
                 height="16"
-                style="display: none; animation: spin 1s linear infinite"
+                class="login-spinner hidden"
+                aria-hidden="true"
               >
                 <path
                   stroke-linecap="round"
@@ -467,53 +279,7 @@
             instituição.
           </p>
 
-          <!-- Link para documentação técnica -->
-          <div
-            style="
-              margin-top: 16px;
-              padding-top: 14px;
-              border-top: 1px solid var(--color-border);
-              text-align: center;
-            "
-          >
-            <a
-              href="docs/documentacao-tecnica.html"
-              target="_blank"
-              rel="noopener noreferrer"
-              style="
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-                font-size: 12px;
-                color: var(--color-primary);
-                font-weight: 600;
-                text-decoration: none;
-              "
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                width="14"
-                height="14"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z"
-                />
-              </svg>
-              Documentação Técnica &amp; Compliance (PDF)
-            </a>
-            <span
-              style="margin: 0 8px; color: var(--color-text-3); font-size: 11px"
-              >·</span
-            >
-            <span style="font-size: 11px; color: var(--color-text-3)"
-              >Port. 344/98 · RDC 222/2018 · LGPD</span
-            >
-          </div>
+          <!-- Documentação técnica: link só dentro do sistema, após o login (rodapé do app) -->
         </div>
       </main>
     </div>
@@ -596,145 +362,6 @@
       aria-atomic="true"
     ></div>
 
-    <script type="module">
-      import {
-        loginUser,
-        redirectIfAuthenticated,
-        resetPassword,
-      } from "./js/core/auth.js";
-
-      // Redirecionar se já autenticado
-      redirectIfAuthenticated();
-
-      const form = document.getElementById("form-login");
-      const errorDiv = document.getElementById("login-error");
-      const btnLogin = document.getElementById("btn-login");
-      const btnLoginText = document.getElementById("btn-login-text");
-      const btnSpinner = document.getElementById("btn-login-spinner");
-
-      // Toggle visibilidade da senha
-      document
-        .getElementById("btn-toggle-pass")
-        ?.addEventListener("click", () => {
-          const input = document.getElementById("login-password");
-          const eye = document.getElementById("icon-eye");
-          const eyeOff = document.getElementById("icon-eye-off");
-          const isPass = input.type === "password";
-          input.type = isPass ? "text" : "password";
-          eye.style.display = isPass ? "none" : "";
-          eyeOff.style.display = isPass ? "" : "none";
-        });
-
-      // Submit login
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-
-        // Limpar erros
-        errorDiv.classList.add("hidden");
-        errorDiv.textContent = "";
-        document.getElementById("err-login-email").textContent = "";
-        document.getElementById("err-login-pass").textContent = "";
-
-        const email = document.getElementById("login-email").value.trim();
-        const password = document.getElementById("login-password").value;
-
-        // Validação local
-        if (!email) {
-          document.getElementById("err-login-email").textContent =
-            "Informe o e-mail.";
-          return;
-        }
-        if (!password || password.length < 6) {
-          document.getElementById("err-login-pass").textContent =
-            "Mínimo 6 caracteres.";
-          return;
-        }
-
-        // Loading
-        btnLogin.disabled = true;
-        btnLogin.classList.add("loading");
-        btnLoginText.textContent = "Entrando...";
-        btnSpinner.style.display = "";
-
-        const result = await loginUser(email, password);
-
-        if (result && (result.success || result.user)) {
-          window.location.href = "app.html";
-        } else {
-          btnLogin.disabled = false;
-          btnLogin.classList.remove("loading");
-          btnLoginText.textContent = "Entrar";
-          btnSpinner.style.display = "none";
-
-          errorDiv.textContent =
-            (result && result.error) || "Falha na autenticação.";
-          errorDiv.classList.remove("hidden");
-          // Shake na div
-          errorDiv.animate(
-            [
-              { transform: "translateX(-6px)" },
-              { transform: "translateX(6px)" },
-              { transform: "translateX(0)" },
-            ],
-            { duration: 300 },
-          );
-        }
-      });
-
-      // Modal esqueci senha
-      document.getElementById("btn-forgot")?.addEventListener("click", () => {
-        const email = document.getElementById("login-email").value.trim();
-        if (email) document.getElementById("forgot-email").value = email;
-        document.getElementById("forgot-success").classList.add("hidden");
-        document.getElementById("forgot-error").classList.add("hidden");
-        document.getElementById("modal-forgot").showModal();
-      });
-
-      document
-        .getElementById("close-modal-forgot")
-        ?.addEventListener("click", () =>
-          document.getElementById("modal-forgot").close(),
-        );
-      document
-        .getElementById("cancel-forgot")
-        ?.addEventListener("click", () =>
-          document.getElementById("modal-forgot").close(),
-        );
-
-      document
-        .getElementById("btn-send-reset")
-        ?.addEventListener("click", async () => {
-          const email = document.getElementById("forgot-email").value.trim();
-          const errEl = document.getElementById("forgot-error");
-          const okEl = document.getElementById("forgot-success");
-          errEl.classList.add("hidden");
-          okEl.classList.add("hidden");
-
-          if (!email) {
-            errEl.textContent = "Informe o e-mail.";
-            errEl.classList.remove("hidden");
-            return;
-          }
-
-          const btn = document.getElementById("btn-send-reset");
-          btn.disabled = true;
-          btn.textContent = "Enviando...";
-
-          const result = await resetPassword(email);
-          btn.disabled = false;
-          btn.textContent = "Enviar Link";
-
-          if (result.success) {
-            okEl.classList.remove("hidden");
-            setTimeout(
-              () => document.getElementById("modal-forgot").close(),
-              3000,
-            );
-          } else {
-            errEl.textContent = result.error || "Erro ao enviar.";
-            errEl.classList.remove("hidden");
-          }
-        });
-    </script>
+    <script type="module" src="js/core/login-page.js"></script>
   </body>
 </html>

@@ -1,0 +1,305 @@
+/* =============================================================
+   FarmaCC Pro — documentacao-tecnica.css
+   Estilo da Documentação Técnica e de Conformidade.
+   Pensado para leitura na tela E impressão em A4 (Ctrl+P → PDF).
+   ============================================================= */
+
+/* ---------- Base ---------- */
+:root {
+  --doc-text: #1f2933;
+  --doc-muted: #52606d;
+  --doc-border: #d9e2ec;
+  --doc-surface: #f5f7fa;
+  --doc-accent: #1d4ed8;
+  --ok-bg: #e3f9e5;
+  --ok-text: #1f6e2e;
+  --part-bg: #fff4d6;
+  --part-text: #8a5a00;
+  --no-bg: #fde8e8;
+  --no-text: #9b1c1c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--doc-text);
+  background: #fff;
+}
+
+.doc {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 48px 32px 64px;
+}
+
+/* ---------- Capa ---------- */
+.cover {
+  border-bottom: 2px solid var(--doc-text);
+  padding-bottom: 32px;
+  margin-bottom: 40px;
+}
+
+.cover-kicker {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--doc-muted);
+}
+
+.cover h1 {
+  font-size: 2rem;
+  line-height: 1.2;
+  margin: 8px 0 4px;
+}
+
+.cover-sub {
+  font-size: 1.05rem;
+  color: var(--doc-muted);
+  margin: 0 0 24px;
+}
+
+.cover-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  font-size: 14px;
+  margin: 0;
+}
+
+.cover-meta dt {
+  font-weight: 600;
+}
+
+.cover-meta dd {
+  margin: 0;
+}
+
+/* ---------- Títulos e seções ---------- */
+h2 {
+  font-size: 1.35rem;
+  margin: 48px 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--doc-border);
+}
+
+h3 {
+  font-size: 1.05rem;
+  margin: 28px 0 8px;
+}
+
+p,
+ul,
+ol {
+  margin: 0 0 12px;
+}
+
+ul,
+ol {
+  padding-left: 22px;
+}
+
+li {
+  margin-bottom: 4px;
+}
+
+code {
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: 0.88em;
+  background: var(--doc-surface);
+  border: 1px solid var(--doc-border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+pre {
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: 13px;
+  background: var(--doc-surface);
+  border: 1px solid var(--doc-border);
+  border-radius: 6px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+
+/* ---------- Sumário ---------- */
+.toc ol {
+  columns: 2;
+  column-gap: 32px;
+}
+
+.toc a {
+  color: var(--doc-accent);
+  text-decoration: none;
+}
+
+.toc a:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Tabelas ---------- */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 16px;
+  font-size: 14px;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 10px;
+  border: 1px solid var(--doc-border);
+}
+
+thead th {
+  background: var(--doc-surface);
+  font-weight: 600;
+}
+
+tbody th {
+  font-weight: 600;
+  width: 32%;
+}
+
+/* Matriz de permissões: células centralizadas */
+.matrix td,
+.matrix th {
+  text-align: center;
+}
+
+.matrix td:first-child,
+.matrix th:first-child {
+  text-align: left;
+}
+
+/* ---------- Selos de situação (texto, nunca só cor) ---------- */
+.status {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border-radius: 4px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.status-ok {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.status-partial {
+  background: var(--part-bg);
+  color: var(--part-text);
+}
+
+.status-no {
+  background: var(--no-bg);
+  color: var(--no-text);
+}
+
+/* ---------- Caixas de aviso ---------- */
+.note {
+  border: 1px solid var(--doc-border);
+  border-left: 4px solid var(--doc-accent);
+  background: var(--doc-surface);
+  border-radius: 4px;
+  padding: 12px 16px;
+  margin: 12px 0 16px;
+}
+
+.note-warning {
+  border-left-color: var(--part-text);
+}
+
+.note p:last-child {
+  margin-bottom: 0;
+}
+
+/* ---------- Rodapé ---------- */
+.doc-footer {
+  margin-top: 56px;
+  padding-top: 16px;
+  border-top: 1px solid var(--doc-border);
+  font-size: 13px;
+  color: var(--doc-muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* Barra de ação (só na tela) */
+.doc-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 24px;
+}
+
+.doc-actions button {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 18px;
+  min-height: 44px;
+  border-radius: 6px;
+  border: 1px solid var(--doc-text);
+  background: var(--doc-text);
+  color: #fff;
+  cursor: pointer;
+}
+
+.doc-actions button:focus-visible {
+  outline: 3px solid var(--doc-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Impressão (A4) ---------- */
+@page {
+  size: A4;
+  margin: 18mm 16mm;
+}
+
+@media print {
+  body {
+    font-size: 11pt;
+  }
+  .doc {
+    max-width: none;
+    padding: 0;
+  }
+  .doc-actions {
+    display: none;
+  }
+  .cover {
+    break-after: page;
+  }
+  h2 {
+    break-after: avoid;
+  }
+  table,
+  pre,
+  .note {
+    break-inside: avoid;
+  }
+  .toc a {
+    color: inherit;
+  }
+  /* Selos e fundos impressos com cor */
+  .status,
+  thead th,
+  .note {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
