@@ -1,0 +1,16 @@
+# Não publicar no site (ferramentas internas, docs e scripts)
+_to_delete/
+scripts/
+node_modules/
+*.md
+*.txt
+.env*
+database.rules.json
+firebase.json
+.firebaserc
+package.json
+package-lock.json
+js/seed.js
+js/core/firebase-config-local.js
+js/core/firebase-config-local.template.js
+tests/

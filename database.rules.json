@@ -1,101 +1,140 @@
 {
   "rules": {
+    ".read": false,
+    ".write": false,
     "users": {
-      ".read": "auth != null",
+      ".read": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'GESTOR')",
       "$uid": {
-        ".write": "auth != null && (
-          auth.uid == $uid ||
-          root.child('users').child(auth.uid).child('role').val() == 'ADMIN' ||
-          root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT'
-        )"
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT') && (data.child('role').val() != 'ADMIN' || (root.child('users').child(auth.uid).child('role').val() == 'ADMIN')) && (!newData.exists() || newData.child('role').val() != 'ADMIN' || (root.child('users').child(auth.uid).child('role').val() == 'ADMIN'))",
+        ".validate": "newData.child('role').isString() && (newData.child('role').val() == data.child('role').val() || newData.child('role').val().matches(/^(ADMIN|FARMACEUTICO_RT|FARMACEUTICO|TECNICO_FARMACIA|MEDICO_ANESTESISTA|ENFERMEIRO_RT|GESTOR)$/)) && (newData.child('ativo').isBoolean() || newData.child('ativo').val() == data.child('ativo').val())",
+        "ultimoLogin": {
+          ".write": "auth != null && auth.uid == $uid && data.parent().exists()",
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        }
       }
     },
     "medications": {
-      ".read": "auth != null",
-      ".indexOn": ["lista", "validade", "qtdAtual", "status", "nome"],
+      ".read": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true",
+      ".indexOn": [
+        "lista",
+        "validade",
+        "qtdAtual",
+        "status",
+        "nome"
+      ],
       "$medId": {
-        ".write": "auth != null && (
-          root.child('users').child(auth.uid).child('role').val() == 'ADMIN' ||
-          root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' ||
-          root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' ||
-          root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' ||
-          root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT'
-        )",
-        ".validate": "newData.hasChildren(['nome', 'lista', 'unidade', 'qtdAtual'])"
+        ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && ((!data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT')) || (data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO')) || (data.exists() && !newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT')))",
+        ".validate": "data.exists() || newData.hasChildren(['nome','lista','unidade','qtdAtual'])",
+        "qtdAtual": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' || root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT') && data.parent().exists()",
+          ".validate": "newData.isNumber()"
+        },
+        "atualizadoEm": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' || root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT') && data.parent().exists()"
+        },
+        "atualizadoPor": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' || root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT') && data.parent().exists()",
+          ".validate": "newData.isString()"
+        }
       }
     },
     "movements": {
-      ".read": "auth != null",
-      ".indexOn": ["medicamentoId", "dataHora", "tipo", "status", "registradoPor"],
+      ".read": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true",
+      ".indexOn": [
+        "medicamentoId",
+        "dataHora",
+        "tipo",
+        "status",
+        "registradoPor"
+      ],
       "$movId": {
-        ".write": "auth != null && (
-          root.child('users').child(auth.uid).child('role').val() == 'ADMIN' ||
-          root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' ||
-          root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' ||
-          root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' ||
-          root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' ||
-          root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT'
-        )",
-        ".validate": "newData.hasChildren(['tipo', 'medicamentoId', 'quantidade', 'registradoPor'])"
-      }
-    },
-    "patients": {
-      ".read": "auth != null",
-      ".indexOn": ["nome", "prontuario", "criadoEm"],
-      "$patId": {
-        ".write": "auth != null && (
-          root.child('users').child(auth.uid).child('role').val() == 'ADMIN' ||
-          root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' ||
-          root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' ||
-          root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' ||
-          root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT'
-        )"
+        ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && !data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' || root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT') && newData.child('registradoPor').val() == auth.uid",
+        ".validate": "data.exists() || (newData.hasChildren(['tipo','medicamentoId','quantidade','registradoPor']) && newData.child('quantidade').isNumber() && newData.child('quantidade').val() > 0)",
+        "registradoPorRole": {
+          ".validate": "data.exists() || newData.val() == root.child('users').child(auth.uid).child('role').val()"
+        },
+        "status": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT') && data.parent().exists()",
+          ".validate": "newData.val() == 'cancelado' && data.val() != 'cancelado'"
+        },
+        "canceladoPor": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT') && data.parent().exists()",
+          ".validate": "newData.isString()"
+        },
+        "canceladoEm": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT') && data.parent().exists()",
+          ".validate": "newData.isNumber()"
+        },
+        "motivoCancelamento": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT') && data.parent().exists()",
+          ".validate": "newData.isString() && newData.val().length >= 3"
+        },
+        "atualizadoEm": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT') && data.parent().exists()"
+        }
       }
     },
     "surgical_days": {
-      ".read": "auth != null",
-      ".indexOn": ["data", "criadoEm"],
+      ".read": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true",
+      ".indexOn": [
+        "data",
+        "criadoEm"
+      ],
       "$dayId": {
-        ".write": "auth != null && (
-          root.child('users').child(auth.uid).child('role').val() == 'ADMIN' ||
-          root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' ||
-          root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' ||
-          root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' ||
-          root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT'
-        )"
+        ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && ((!data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' || root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT')) || (data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT')) || (data.exists() && !newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT')))"
+      }
+    },
+    "surgeries": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true",
+      "$surgId": {
+        ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && ((!data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' || root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT')) || (data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT')) || (data.exists() && !newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT')))"
+      }
+    },
+    "patients": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' || root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT' || root.child('users').child(auth.uid).child('role').val() == 'GESTOR')",
+      ".indexOn": [
+        "nome",
+        "prontuario",
+        "criadoEm"
+      ],
+      "$patId": {
+        ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && ((!data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' || root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT')) || (data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT')) || (data.exists() && !newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT')))"
       }
     },
     "residues": {
-      ".read": "auth != null",
-      ".indexOn": ["tipo", "dataDescarte", "criadoEm"],
+      ".read": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT' || root.child('users').child(auth.uid).child('role').val() == 'GESTOR')",
+      ".indexOn": [
+        "tipo",
+        "dataDescarte",
+        "criadoEm"
+      ],
       "$resId": {
-        ".write": "auth != null && (
-          root.child('users').child(auth.uid).child('role').val() == 'ADMIN' ||
-          root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' ||
-          root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' ||
-          root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' ||
-          root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT'
-        )"
+        ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && ((!data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT')) || (data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO')) || (data.exists() && !newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT')))"
+      }
+    },
+    "instruments": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true",
+      "$instId": {
+        ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && ((!data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA')) || (data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA')) || (data.exists() && !newData.exists() && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT')))"
       }
     },
     "audit_log": {
-      ".read": "auth != null && (
-        root.child('users').child(auth.uid).child('role').val() == 'ADMIN' ||
-        root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' ||
-        root.child('users').child(auth.uid).child('role').val() == 'GESTOR'
-      )",
-      ".indexOn": ["timestamp", "uid", "action", "module"],
+      ".read": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'GESTOR')",
+      ".indexOn": [
+        "timestamp",
+        "uid",
+        "action",
+        "module"
+      ],
       "$logId": {
-        ".write": "auth != null",
-        ".validate": "newData.hasChildren(['uid', 'action', 'timestamp'])"
+        ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && !data.exists() && newData.exists() && newData.child('uid').val() == auth.uid",
+        ".validate": "newData.hasChildren(['uid','action','timestamp']) && newData.child('timestamp').isNumber() && newData.child('timestamp').val() <= now"
       }
     },
     "settings": {
-      ".read": "auth != null",
-      ".write": "auth != null && (
-        root.child('users').child(auth.uid).child('role').val() == 'ADMIN' ||
-        root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT'
-      )"
+      ".read": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true",
+      ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT')"
     }
   }
 }

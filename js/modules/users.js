@@ -12,6 +12,7 @@ import {
   auditLog,
 } from "../core/db.js";
 import { getSessionProfile } from "../core/auth.js";
+import { firebaseConfig } from "../core/firebase-config-prod.js";
 import { showToast, confirmDialog } from "../shared/notifications.js";
 import { icon } from "../shared/icons.js";
 import {
@@ -265,7 +266,7 @@ export async function renderUsersModule() {
  * Não afeta a sessão do usuário atual.
  */
 async function createFirebaseAuthUser(email, password) {
-  const API_KEY = "AIzaSyARRlHgnSmqhagK-WO2Xk51WnrfTOamOsE";
+  const API_KEY = firebaseConfig.apiKey;
   const res = await fetch(
     `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${API_KEY}`,
     {

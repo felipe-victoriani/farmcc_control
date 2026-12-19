@@ -11,7 +11,17 @@
       "**/.git/**",
       "**/README*.md",
       "**/DEPLOY*.md",
-      "**/*.template.js"
+      "**/*.template.js",
+      "_to_delete/**",
+      "scripts/**",
+      "**/*.md",
+      "**/*.txt",
+      "database.rules.json",
+      "package.json",
+      "package-lock.json",
+      "js/seed.js",
+      "js/core/firebase-config-local.js",
+      "tests/**"
     ],
     "rewrites": [
       {

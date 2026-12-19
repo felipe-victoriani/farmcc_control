@@ -40,64 +40,25 @@ cirúrgicos. Integrado ao Firebase Realtime Database e Firebase Authentication.
 4. Inicie no **modo bloqueado** (seguro)
 5. Após criar, vá em **Regras** e cole as Security Rules abaixo
 
-### 1.4 Security Rules (copiar e colar no console Firebase)
+### 1.4 Security Rules
 
-```json
-{
-  "rules": {
-    ".read": false,
-    ".write": false,
+As regras oficiais ficam em **`database.rules.json`** (fonte única — não use outras versões).
+Publique com a Firebase CLI:
 
-    "medications": {
-      ".read": "auth != null",
-      ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() !== 'MEDICO_ANESTESISTA' && root.child('users').child(auth.uid).child('ativo').val() === true",
-      "$medId": {
-        ".validate": "newData.hasChildren(['nome','lista','lote','validade','qtdAtual','qtdMinima','unidade','fornecedor','codigoAnvisa'])"
-      }
-    },
-
-    "movements": {
-      ".read": "auth != null && root.child('users').child(auth.uid).child('ativo').val() === true",
-      ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() === true",
-      "$movId": {
-        ".validate": "newData.hasChildren(['tipo','medId','quantidade','dataHora','registradoPor'])"
-      }
-    },
-
-    "patients": {
-      ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() === 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() === 'TECNICO_FARMACIA')"
-    },
-
-    "residues": {
-      ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() === 'FARMACEUTICO')"
-    },
-
-    "users": {
-      "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'FARMACEUTICO_RT')",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'FARMACEUTICO_RT'"
-      }
-    },
-
-    "audit_log": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() === 'GESTOR')",
-      ".write": "auth != null"
-    },
-
-    "settings": {
-      ".read": "auth != null",
-      ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'FARMACEUTICO_RT'"
-    },
-
-    "surgeries": {
-      ".read": "auth != null",
-      ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() === true"
-    }
-  }
-}
+```bash
+firebase deploy --only database
 ```
+
+Ou copie o conteúdo do arquivo em Console → Realtime Database → Regras → Publicar.
+
+Resumo do que as regras garantem:
+
+- Só usuário com perfil **ativo** acessa qualquer dado (conta criada fora do sistema não lê nada).
+- Ninguém altera o próprio perfil/papel; apenas ADMIN e FARMACEUTICO_RT gerenciam usuários, e só ADMIN mexe em ADMIN.
+- **Trilha de auditoria somente inclusão** — não pode ser editada nem apagada.
+- **Movimentações imutáveis** — após registradas, só ADMIN/RT podem marcá-las como canceladas (com motivo); nunca excluídas.
+- Saldo de estoque alterado por transação atômica.
+- Escrita em cada módulo segue os mesmos perfis da interface.
 
 ### 1.5 Obter Credenciais do Projeto
 
@@ -137,6 +98,15 @@ pois o cadastro de usuários está restrito ao perfil FARMACEUTICO_RT.
 3. Anote o **UID** gerado
 
 ### 2.2 Criar registro no Realtime Database
+
+**Opção recomendada (script):** baixe a chave de conta de serviço (Console → Configurações → Contas de serviço),
+salve como `serviceAccountKey.json` na raiz (já está no .gitignore) e rode:
+
+```bash
+node scripts/init-user.js <UID> <email> "<Nome>"
+```
+
+**Opção manual:**
 
 1. Firebase Console → **Realtime Database**
 2. Clique em ✚ ao lado da raiz
@@ -256,7 +226,7 @@ controle_farmacia_15/
 
 ## 8. Conformidade Regulatória
 
-Este sistema foi desenvolvido em conformidade com:
+Este sistema foi desenvolvido para apoiar o cumprimento de:
 
 - **Portaria SVS/MS 344/1998** — Controle de substâncias e medicamentos
 - **RDC ANVISA 204/2017** — Boas Práticas de Dispensação

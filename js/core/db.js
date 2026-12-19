@@ -20,6 +20,7 @@ import {
   off,
   serverTimestamp,
   child,
+  runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
 // Verificar se o banco está disponível
@@ -315,69 +316,74 @@ export async function getUserProfile(uid) {
 }
 
 /**
- * Incrementa o estoque de um medicamento.
- * Uso: entradas, devoluções.
+ * Aplica uma alteração de estoque de forma ATÔMICA (runTransaction).
+ * Evita saldo errado quando duas pessoas movimentam o mesmo item ao mesmo tempo.
  * @param {string} medId
- * @param {number} quantidade
+ * @param {(atual:number)=>number|null} calc - retorna o novo saldo, ou null se insuficiente
  * @param {string} uid
+ * @returns {Promise<number>} Nova quantidade
+ */
+async function alterarEstoqueAtomico(medId, calc, uid) {
+  if (!isDbAvailable()) return 0;
+  let falta = null;
+  const result = await runTransaction(
+    ref(db, `medications/${medId}/qtdAtual`),
+    (cur) => {
+      falta = null;
+      const atual = typeof cur === "number" ? cur : 0;
+      const novo = calc(atual);
+      if (novo === null) {
+        falta = atual;
+        // cur === null pode ser só cache local vazio: devolve um valor para o
+        // servidor rejeitar e repetir com o saldo real.
+        return cur === null ? 0 : undefined;
+      }
+      return novo;
+    },
+  );
+  if (falta !== null) {
+    throw new Error(`Estoque insuficiente. Disponível: ${falta}`);
+  }
+  if (!result.committed) {
+    throw new Error("Não foi possível atualizar o estoque. Tente novamente.");
+  }
+  try {
+    await update(ref(db, `medications/${medId}`), {
+      atualizadoEm: serverTimestamp(),
+      atualizadoPor: uid,
+    });
+  } catch (e) {
+    console.warn("[DB] Saldo atualizado, mas falhou ao gravar metadados:", e);
+  }
+  return result.snapshot.val();
+}
+
+/**
+ * Incrementa o estoque de um medicamento (entradas, devoluções).
  * @returns {Promise<number>} Nova quantidade
  */
 export async function incrementarEstoque(medId, quantidade, uid) {
-  if (!isDbAvailable()) return 0;
-  const snap = await get(ref(db, `medications/${medId}/qtdAtual`));
-  const qtdAtual = snap.exists() ? snap.val() || 0 : 0;
-  const novaQtd = qtdAtual + quantidade;
-  await update(ref(db, `medications/${medId}`), {
-    qtdAtual: novaQtd,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: uid,
-  });
-  return novaQtd;
+  return alterarEstoqueAtomico(medId, (atual) => atual + quantidade, uid);
 }
 
 /**
- * Decrementa o estoque de um medicamento.
- * Uso: saídas, descartes, perdas.
- * @param {string} medId
- * @param {number} quantidade
- * @param {string} uid
- * @returns {Promise<number>} Nova quantidade
+ * Decrementa o estoque de um medicamento (saídas, descartes, perdas).
  * @throws {Error} Se não houver estoque suficiente
  */
 export async function decrementarEstoque(medId, quantidade, uid) {
-  if (!isDbAvailable()) return 0;
-  const snap = await get(ref(db, `medications/${medId}/qtdAtual`));
-  const qtdAtual = snap.exists() ? snap.val() || 0 : 0;
-  if (qtdAtual < quantidade) {
-    throw new Error(`Estoque insuficiente. Disponível: ${qtdAtual}`);
-  }
-  const novaQtd = qtdAtual - quantidade;
-  await update(ref(db, `medications/${medId}`), {
-    qtdAtual: novaQtd,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: uid,
-  });
-  return novaQtd;
+  return alterarEstoqueAtomico(
+    medId,
+    (atual) => (atual < quantidade ? null : atual - quantidade),
+    uid,
+  );
 }
 
 /**
- * Ajusta o estoque de um medicamento sem validação.
+ * Ajusta o estoque sem validar saldo mínimo.
  * Uso exclusivo: reversão de movimentações canceladas.
  * Permite estoque negativo temporário (será ajustado em inventário).
- * @param {string} medId
- * @param {number} delta - Quantidade a adicionar (positiva) ou remover (negativa)
- * @param {string} uid
- * @returns {Promise<number>} Nova quantidade
+ * @param {number} delta - positivo soma, negativo subtrai
  */
 export async function ajustarEstoque(medId, delta, uid) {
-  if (!isDbAvailable()) return 0;
-  const snap = await get(ref(db, `medications/${medId}/qtdAtual`));
-  const qtdAtual = snap.exists() ? snap.val() || 0 : 0;
-  const novaQtd = qtdAtual + delta;
-  await update(ref(db, `medications/${medId}`), {
-    qtdAtual: novaQtd,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: uid,
-  });
-  return novaQtd;
+  return alterarEstoqueAtomico(medId, (atual) => atual + delta, uid);
 }

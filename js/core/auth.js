@@ -222,15 +222,23 @@ export async function loginUser(email, password) {
     session.user = user;
     session.profile = profile;
 
-    // Atualizar último login e gravar auditoria
-    await updateLastLogin(user.uid);
-    await auditLog({
-      uid: user.uid,
-      userName: profile.nome || email,
-      action: "LOGIN",
-      module: "auth",
-      details: `Login realizado por ${profile.nome || email} (${profile.role})`,
-    });
+    // Atualizar último login e gravar auditoria (falha aqui não impede o acesso)
+    try {
+      await updateLastLogin(user.uid);
+    } catch (e) {
+      console.warn("[Auth] Não foi possível atualizar último login:", e);
+    }
+    try {
+      await auditLog({
+        uid: user.uid,
+        userName: profile.nome || email,
+        action: "LOGIN",
+        module: "auth",
+        details: `Login realizado por ${profile.nome || email} (${profile.role})`,
+      });
+    } catch (e) {
+      console.warn("[Auth] Não foi possível registrar auditoria de login:", e);
+    }
 
     return { user, profile };
   } catch (err) {

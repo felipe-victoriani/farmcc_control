@@ -912,14 +912,27 @@ async function saveMovement(formData) {
           medications.length > 1 ? `${baseProtocol}-${i + 1}` : baseProtocol,
       };
 
-      // Criar movimentação
-      const movId = await dbCreate("movements", movData);
-
-      // Atualizar estoque
+      // 1) Atualizar estoque primeiro (transação atômica — falha se faltar saldo)
       if (decrementa)
         await decrementarEstoque(med.id, med.quantidade, profile.uid || "");
       if (incrementa)
         await incrementarEstoque(med.id, med.quantidade, profile.uid || "");
+
+      // 2) Registrar a movimentação; se falhar, estorna o estoque
+      let movId;
+      try {
+        movId = await dbCreate("movements", movData);
+      } catch (createErr) {
+        const estorno = decrementa ? med.quantidade : incrementa ? -med.quantidade : 0;
+        if (estorno !== 0) {
+          try {
+            await ajustarEstoque(med.id, estorno, profile.uid || "");
+          } catch (revErr) {
+            console.error("Falha ao estornar estoque:", revErr);
+          }
+        }
+        throw createErr;
+      }
 
       // Auditoria em try/catch separado
       try {
@@ -1319,6 +1332,10 @@ function setupMovementsListeners() {
         showToast("error", "Erro", "Movimentação não encontrada.");
         return;
       }
+      if (mov.status === "cancelado") {
+        showToast("warning", "Já cancelada", "Esta movimentação já foi cancelada.");
+        return;
+      }
 
       const motivo = await promptDialog({
         title: "Cancelar movimentação",
@@ -1340,33 +1357,56 @@ function setupMovementsListeners() {
         return;
       }
       try {
-        // Reverter o estoque conforme o tipo de movimentação
-        const tiposDecremento = ["saida", "perda", "descarte"];
-        const tiposIncremento = ["entrada", "devolucao"];
-
-        if (tiposDecremento.includes(mov.tipo)) {
-          // Se foi saída/perda/descarte, devolver ao estoque (incrementar)
-          await incrementarEstoque(
-            mov.medicamentoId,
-            mov.quantidade,
-            profile?.uid || "",
-          );
-        } else if (tiposIncremento.includes(mov.tipo)) {
-          // Se foi entrada/devolução, remover do estoque (sem validação de estoque mínimo)
-          await ajustarEstoque(
-            mov.medicamentoId,
-            -mov.quantidade,
-            profile?.uid || "",
-          );
-        }
-
-        // Marcar como cancelado
+        // 1) Marcar como cancelado PRIMEIRO. A regra do banco recusa cancelar
+        //    o que já está cancelado, então se dois usuários cancelarem ao
+        //    mesmo tempo só um passa daqui — o estoque é revertido uma vez só.
         await dbUpdate("movements", movId, {
           status: "cancelado",
           canceladoPor: profile?.nome || "",
           canceladoEm: Date.now(),
           motivoCancelamento: motivo.trim(),
         });
+
+        // 2) Reverter o estoque conforme o tipo de movimentação
+        const tiposDecremento = ["saida", "perda", "descarte"];
+        const tiposIncremento = ["entrada", "devolucao"];
+        try {
+          if (tiposDecremento.includes(mov.tipo)) {
+            // Se foi saída/perda/descarte, devolver ao estoque (incrementar)
+            await incrementarEstoque(
+              mov.medicamentoId,
+              mov.quantidade,
+              profile?.uid || "",
+            );
+          } else if (tiposIncremento.includes(mov.tipo)) {
+            // Se foi entrada/devolução, remover do estoque (sem validação de estoque mínimo)
+            await ajustarEstoque(
+              mov.medicamentoId,
+              -mov.quantidade,
+              profile?.uid || "",
+            );
+          }
+        } catch (estoqueErr) {
+          // Cancelamento já gravado: avisa para ajustar o saldo manualmente
+          console.error("Cancelada, mas falhou ao reverter estoque:", estoqueErr);
+          showToast(
+            "error",
+            "Estoque não revertido",
+            `A movimentação foi cancelada, mas o estoque de ${mov.medicamentoNome || "o medicamento"} não foi ajustado (${mov.quantidade}x). Faça o ajuste manual.`,
+          );
+          try {
+            await auditLog({
+              uid: profile?.uid || "",
+              userName: profile?.nome || "",
+              action: "CANCEL_MOVEMENT_STOCK_FAIL",
+              module: "movements",
+              recordId: movId,
+              details: `Cancelada sem reverter estoque (${mov.quantidade}x ${mov.medicamentoNome}). Erro: ${estoqueErr?.message || estoqueErr}`,
+            });
+          } catch (_) { /* auditoria é melhor-esforço */ }
+          await loadMovements().catch(() => {});
+          return;
+        }
 
         showToast(
           "success",

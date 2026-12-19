@@ -22,3 +22,6 @@ Thumbs.db
 *.bak
 *.swp
 *~
+
+# Arquivos aguardando exclusão
+_to_delete/

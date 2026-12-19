@@ -167,7 +167,7 @@ async function buildChecklist() {
     );
 
     // 5. Trilha de auditoria ativa
-    const rawAudit = await dbReadAll("audit_log");
+    const rawAudit = await dbReadAll("audit_log").catch(() => null);
     const audits = snapshotToArray(rawAudit);
     add(
       "Trilha de auditoria com registros",
@@ -179,7 +179,7 @@ async function buildChecklist() {
     );
 
     // 6. Usuários com perfil configurado
-    const rawUsers = await dbReadAll("users");
+    const rawUsers = await dbReadAll("users").catch(() => null);
     const users = snapshotToArray(rawUsers);
     const ativos = users.filter((u) => u.ativo);
     add(

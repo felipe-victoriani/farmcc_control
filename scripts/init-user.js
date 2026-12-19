@@ -38,10 +38,15 @@ admin.initializeApp({
 const db = admin.database();
 
 // ── Dados do usuário master ───────────────────────────────────
-const UID = "F5YW6B0ZZ7eQXDWj8wbjUyArwvI3";
+// USO: node scripts/init-user.js <UID> <email> "<Nome>"
+const [UID, EMAIL, NOME] = process.argv.slice(2);
+if (!UID || !EMAIL || !NOME) {
+  console.error('USO: node scripts/init-user.js <UID> <email> "<Nome>"');
+  process.exit(1);
+}
 const PERFIL = {
-  nome: "Felipe Victoriani", // ← ajuste se quiser
-  email: "felipevictoriani@hotmail.com",
+  nome: NOME,
+  email: EMAIL,
   role: "FARMACEUTICO_RT",
   crfNumero: "",
   ativo: true,
