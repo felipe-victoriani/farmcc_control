@@ -207,6 +207,8 @@ Navegador (HTTPS)
               </td>
               <td>
                 Nome, lista, categoria e unidade obrigatórios (aplicativo).
+                O cadastro novo é feito dentro da entrada e os dois são
+                gravados juntos; a edição não altera o saldo.
                 Nome, lista, unidade e saldo obrigatórios na criação
                 (servidor).
               </td>
@@ -623,10 +625,15 @@ Navegador (HTTPS)
           Cada medicamento tem a sua lista da Portaria 344/98. O
           <strong>lote e a validade são registrados em cada entrada</strong>
           (um medicamento pode ter vários lotes); a saída é feita escolhendo o
-          lote, ordenado pela validade mais próxima.
+          lote, ordenado pela validade mais próxima, e não pode passar do saldo
+          daquele lote. Saldos e alertas de validade são calculados por lote a
+          partir das movimentações.
         </p>
         <pre>
 Entrada ... lote e validade obrigatórios (todas as listas); NF e fornecedor opcionais
+   │
+Saldo inicial ... dá lote e validade a saldo anterior às entradas, sem somar no estoque;
+   │        diferença de contagem retirada do saldo → evento ADJUST_STOCK
    │
 Dia cirúrgico ... pacientes do dia (nome e prontuário)
    │
@@ -732,8 +739,9 @@ Relatórios ... balanço mensal e BSPO trimestral para impressão e assinatura d
           <p>
             A replicação interna do Google garante disponibilidade, mas
             <strong>não é backup</strong>: uma exclusão ou alteração indevida
-            seria replicada. Hoje <strong>não há backup automático
-            agendado</strong>; o backup depende do procedimento manual abaixo.
+            seria replicada. Por isso há um backup diário próprio, feito por
+            um computador da clínica (<code>scripts/backup.mjs</code>). Ele só
+            existe depois de configurado: a situação aparece em Configurações.
           </p>
         </div>
         <table>
@@ -747,14 +755,15 @@ Relatórios ... balanço mensal e BSPO trimestral para impressão e assinatura d
           </thead>
           <tbody>
             <tr>
-              <td>Exportação completa do banco (JSON)</td>
-              <td>Mensal, no mínimo</td>
-              <td>ADMIN</td>
+              <td>Banco completo e lista de contas de login (sem senhas)</td>
+              <td>Diária, automática</td>
+              <td>ADMIN (acompanha a situação)</td>
               <td>
-                Firebase Console → Realtime Database → Dados → menu (⋮) →
-                Exportar JSON. Nome sugerido:
-                <code>backup_farmacc_AAAAMM.json</code>. Guardar em local com
-                acesso restrito.
+                Arquivo cifrado (AES-256-GCM), relido e comparado com o banco
+                após a gravação. Guarda os últimos 30 dias com backup e o
+                primeiro de cada mês por 60 meses. ADMIN e RT são avisados no
+                painel após 3 dias sem backup, ou se o total de movimentações
+                ou de auditoria diminuir.
               </td>
             </tr>
             <tr>
@@ -774,9 +783,11 @@ Relatórios ... balanço mensal e BSPO trimestral para impressão e assinatura d
 
         <h3>9.3 Recuperação</h3>
         <p>
-          A recuperação é feita importando o último JSON exportado no Firebase
-          Console (Realtime Database → Importar JSON), pelo ADMIN. Dados
-          gravados depois da última exportação precisam ser relançados a partir
+          O ADMIN usa <code>npm run backup:restaurar</code> (procedimento em
+          <code>BACKUP.md</code>), que confere o arquivo, salva o estado atual,
+          restaura e compara o resultado. As senhas de acesso não fazem parte
+          do backup: conta recriada exige redefinição. Dados gravados depois do
+          último backup precisam ser relançados a partir
           dos registros em papel e dos relatórios impressos.
         </p>
       </section>
@@ -903,8 +914,8 @@ Relatórios ... balanço mensal e BSPO trimestral para impressão e assinatura d
             </tr>
             <tr>
               <td>Backup automático agendado</td>
-              <td><span class="status status-no">Não atende</span></td>
-              <td>Backup manual mensal (seção 9); plano de ação, item 4</td>
+              <td><span class="status status-partial">Parcial</span></td>
+              <td>Implementado (seção 9); atende após configurar e testar a restauração</td>
             </tr>
             <tr>
               <td>Assinatura digital ICP-Brasil nos relatórios</td>
@@ -965,8 +976,8 @@ Relatórios ... balanço mensal e BSPO trimestral para impressão e assinatura d
             </tr>
             <tr>
               <td>4</td>
-              <td>Sem backup automático agendado.</td>
-              <td>Ativar backup automático diário do banco</td>
+              <td>O backup diário depende de um computador da clínica ligado.</td>
+              <td>Migrar para o backup do próprio Firebase (plano Blaze)</td>
             </tr>
             <tr>
               <td>5</td>
@@ -1077,7 +1088,7 @@ Relatórios ... balanço mensal e BSPO trimestral para impressão e assinatura d
               Trilha de auditoria do período inspecionado (Relatórios →
               Trilha de Auditoria, ou exportação CSV).
             </li>
-            <li>Registro dos backups mensais realizados.</li>
+            <li>Situação do backup (Configurações) e registro do último teste de restauração.</li>
           </ol>
         </div>
       </section>

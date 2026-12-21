@@ -51,6 +51,10 @@ t("técnico grava metadados de estoque", () => ok(update(ref(as("tec"), "medicat
 t("técnico NÃO edita cadastro do medicamento", () => no(update(ref(as("tec"), "medications/m1"), { nome: "x" })));
 t("técnico cria medicamento", () => ok(set(ref(as("tec"), "medications/m2"), { nome: "Dipirona", lista: "-", unidade: "amp", qtdAtual: 0 })));
 t("estoque em medicamento inexistente recusado", () => no(set(ref(as("tec"), "medications/fantasma/qtdAtual"), 5)));
+const entradaNova = (by, id) => ({ [`medications/${id}`]: { nome: "Moxifloxacino", lista: "normal", unidade: "frasco", qtdAtual: 12, status: "ativo", criadoEm: serverTimestamp() }, [`movements/e_${id}`]: { tipo: "entrada", medicamentoId: id, quantidade: 12, numeroLote: "MX1", validade: "2028-01-01", registradoPor: by, criadoEm: serverTimestamp() } });
+t("técnico cadastra remédio novo junto com a entrada", () => ok(update(ref(as("tec")), entradaNova("tec", "novo1"))));
+t("anestesista NÃO cadastra remédio novo na entrada", () => no(update(ref(as("med")), entradaNova("med", "novo2"))));
+t("farmacêutico registra saldo inicial", () => ok(set(ref(as("farm"), "movements/si1"), { tipo: "entrada", saldoInicial: true, medicamentoId: "m1", quantidade: 3, numeroLote: "A1", validade: "2028-01-01", registradoPor: "farm", registradoPorRole: "FARMACEUTICO" })));
 t("farmacêutico NÃO exclui medicamento", () => no(remove(ref(as("farm"), "medications/m2"))));
 t("RT exclui medicamento", () => ok(remove(ref(as("rt"), "medications/m2"))));
 t("técnico grava auditoria própria", () => ok(set(push(ref(as("tec"), "audit_log")), { uid: "tec", action: "X", timestamp: serverTimestamp() })));

@@ -10,6 +10,7 @@ import {
   decrementarEstoque,
   incrementarEstoque,
   ajustarEstoque,
+  criarMedicamentoComEntrada,
 } from "../core/db.js";
 import { getSessionProfile } from "../core/auth.js";
 import {
@@ -30,12 +31,24 @@ import {
   debounce,
   generateProtocol,
   formatNumber,
-  textoDiasRestantes,
   diasRestantes,
   estaVencido,
   escapeHtml,
   friendlyError,
+  normalizeSearch,
 } from "../shared/utils.js";
+import { LISTAS_EXIGEM_SNCR } from "../shared/constants.js";
+import {
+  calcularLotes,
+  calcularLotesDeTodos,
+  normalizarLote,
+} from "../shared/lotes.js";
+import {
+  camposMedicamentoHTML,
+  lerCamposMedicamento,
+  validarCamposMedicamento,
+  chaveMedicamento,
+} from "../shared/medication-form.js";
 
 // ============================================================
 // RENDER PRINCIPAL DO MÓDULO
@@ -50,7 +63,7 @@ export async function renderMovementsModule(initType = "") {
   setupMovementsListeners();
 
   if (initType) {
-    openMovementModal(initType);
+    await openMovementModal(initType);
   }
 }
 
@@ -203,23 +216,17 @@ function buildMovementsHTML() {
                   ${icon("plus", "icon icon-sm")} Adicionar Medicação
                 </button>
               </div>
-              <div class="table-wrapper" style="max-height: 300px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: 4px;">
+              <div class="mov-itens">
                 <table class="table table-sm" id="medications-table">
-                  <thead id="medications-thead">
-                    <tr>
-                      <th style="width: 55%;">Medicamento / Lote</th>
-                      <th style="width: 15%;">Quantidade</th>
-                      <th style="width: 20%;">Estoque</th>
-                      <th style="width: 10%;"></th>
-                    </tr>
-                  </thead>
+                  <thead id="medications-thead"></thead>
                   <tbody id="medications-list-tbody">
                     <!-- Linhas adicionadas dinamicamente -->
                   </tbody>
                 </table>
               </div>
+              <datalist id="mov-lista-medicamentos"></datalist>
               <span class="form-error" id="err-mov-medications"></span>
-              <span class="form-hint text-sm text-muted">Adicione todas as medicações utilizadas nesta movimentação.</span>
+              <span class="form-hint text-sm text-muted" id="mov-medications-hint"></span>
             </div>
 
             <!-- Campos de saída / uso cirúrgico -->
@@ -267,23 +274,13 @@ function buildMovementsHTML() {
             <!-- Campos de entrada -->
             <div id="mov-fields-entrada" class="form-col-2 form-grid form-grid-2 hidden">
               <div class="form-group">
-                <label class="form-label" for="mov-numero-lote-entrada">Número do Lote <span class="required">*</span></label>
-                <input type="text" id="mov-numero-lote-entrada" name="numeroLoteEntrada" class="form-input" maxlength="50" placeholder="Ex: LOTE-2024-001">
-                <span class="form-hint text-sm text-muted">Informe o lote do medicamento que está entrando no estoque</span>
-              </div>
-              <div class="form-group">
                 <label class="form-label" for="mov-nota-fiscal">Nota Fiscal / Pedido</label>
                 <input type="text" id="mov-nota-fiscal" name="notaFiscal" class="form-input" maxlength="50">
               </div>
               <div class="form-group">
                 <label class="form-label" for="mov-fornecedor">Fornecedor</label>
-                <input type="text" id="mov-fornecedor" name="fornecedor" class="form-input" maxlength="100" readonly>
-                <span class="form-hint text-sm text-muted">Preenchido automaticamente do cadastro do medicamento</span>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="mov-validade">Validade deste Lote <span class="required">*</span></label>
-                <input type="date" id="mov-validade" name="validade" class="form-input">
-                <span class="form-error" id="err-mov-validade"></span>
+                <input type="text" id="mov-fornecedor" name="fornecedor" class="form-input" maxlength="100">
+                <span class="form-hint text-sm text-muted">Vem do cadastro do remédio. Pode corrigir.</span>
               </div>
             </div>
 
@@ -416,6 +413,18 @@ export async function openMovementModal(type = "saida", medId = null) {
   document.getElementById("mov-protocolo").value = generateProtocol();
   document.getElementById("mov-data-hora").value = localDateTime;
 
+  document.getElementById("medications-thead").innerHTML =
+    type === "entrada"
+      ? `<tr><th style="width:38%">Medicamento</th><th style="width:19%">Lote</th><th style="width:20%">Validade</th><th style="width:15%">Quantidade</th><th></th></tr>`
+      : `<tr><th style="width:58%">Medicamento e lote</th><th style="width:15%">Quantidade</th><th style="width:19%">Saldo do lote</th><th></th></tr>`;
+  document.getElementById("mov-medications-hint").textContent =
+    type === "entrada"
+      ? "Um remédio por linha. O mesmo remédio com outro lote vai em outra linha."
+      : "Adicione todas as medicações desta movimentação.";
+  document
+    .querySelectorAll("#form-movement .form-error")
+    .forEach((el) => (el.textContent = ""));
+
   // Limpar tabela de medicações e adicionar primeira linha
   const tbody = document.getElementById("medications-list-tbody");
   if (tbody) {
@@ -428,7 +437,7 @@ export async function openMovementModal(type = "saida", medId = null) {
     saida:
       "Saída para procedimento cirúrgico. Deve ser registrada antes do uso.",
     entrada:
-      "Entrada de medicamento no estoque. Verifique nota fiscal e validade.",
+      "Busque o remédio. Se for novo, cadastre aqui mesmo: o cadastro e a entrada são salvos juntos.",
     devolucao:
       "Medicamento devolvido ao estoque. Verifique integridade e prazo.",
     perda:
@@ -449,14 +458,112 @@ export async function openMovementModal(type = "saida", medId = null) {
 // ============================================================
 
 let medicationsCache = []; // Cache de medicações para o select
-let patientsCache = []; // Cache de pacientes cadastrados
-let surgeriesCache = []; // Cache de cirurgias para autocomplete completo
+let lotesCache = new Map(); // Lotes e saldos por id do medicamento
 
 async function loadMedicationsCache() {
-  const raw = await dbReadAll("medications");
-  medicationsCache = snapshotToArray(raw)
-    .filter((m) => m.status === "ativo")
+  const [rawMeds, rawMovs] = await Promise.all([
+    dbReadAll("medications"),
+    dbReadAll("movements"),
+  ]);
+  medicationsCache = snapshotToArray(rawMeds)
+    .filter((m) => m.status !== "inativo")
     .sort((a, b) => a.nome.localeCompare(b.nome));
+  lotesCache = calcularLotesDeTodos(medicationsCache, snapshotToArray(rawMovs));
+  montarBuscaMedicamentos();
+  montarOpcoesDeLote();
+}
+
+/** Texto que identifica o remédio na busca da entrada. */
+function rotuloMedicamento(m) {
+  const partes = [m.nome, m.concentracao, m.apresentacao].filter(Boolean);
+  return `${partes.join(" ")} (${m.lista === "normal" ? "não controlado" : m.lista || "sem lista"})`;
+}
+
+/** Busca da ENTRADA: texto digitado → cadastro. */
+let buscaMedicamentos = new Map();
+
+function montarBuscaMedicamentos() {
+  buscaMedicamentos = new Map();
+  const porNome = new Map();
+  for (const m of medicationsCache) {
+    let rotulo = rotuloMedicamento(m);
+    // Cadastros idênticos (duplicados antigos): numera para dar para distinguir
+    for (let n = 2; buscaMedicamentos.has(normalizeSearch(rotulo)); n++) {
+      rotulo = `${rotuloMedicamento(m)} nº ${n}`;
+    }
+    buscaMedicamentos.set(normalizeSearch(rotulo), { med: m, rotulo });
+    const nome = normalizeSearch(m.nome);
+    porNome.set(nome, porNome.has(nome) ? null : { med: m, rotulo });
+  }
+  // Digitar só o nome também vale, quando ele é único
+  for (const [nome, item] of porNome) {
+    if (item && !buscaMedicamentos.has(nome)) buscaMedicamentos.set(nome, item);
+  }
+
+  const lista = document.getElementById("mov-lista-medicamentos");
+  if (lista) {
+    lista.innerHTML = [...new Set(buscaMedicamentos.values())]
+      .map((i) => `<option value="${escapeHtml(i.rotulo)}"></option>`)
+      .join("");
+  }
+}
+
+/** Saída, devolução, perda e descarte escolhem um LOTE, com o saldo dele. */
+let opcoesDeLote = new Map();
+
+function montarOpcoesDeLote() {
+  opcoesDeLote = new Map();
+  for (const med of medicationsCache) {
+    const info = lotesCache.get(med.id);
+    for (const lote of info.lotes) {
+      opcoesDeLote.set(`${med.id}|${lote.chave}`, {
+        med,
+        numeroLote: lote.numeroLote,
+        validade: lote.validade,
+        // Perda antiga sem lote pode deixar o lote maior que o saldo total
+        saldo: Math.min(lote.saldo, Number(med.qtdAtual) || 0),
+      });
+    }
+    if (info.semLote > 0) {
+      opcoesDeLote.set(`${med.id}|`, {
+        med,
+        numeroLote: null,
+        validade: null,
+        saldo: info.semLote,
+      });
+    }
+  }
+}
+
+function opcoesDeLoteHTML(tipo, preselectedMedId) {
+  let jaSelecionou = false;
+  return [...opcoesDeLote]
+    .filter(([, o]) =>
+      tipo === "devolucao" ? o.numeroLote !== null : o.saldo > 0,
+    )
+    .map(([chave, o]) => {
+      const nome = [o.med.nome, o.med.concentracao].filter(Boolean).join(" ");
+      const vencido = estaVencido(o.validade);
+      let detalhe;
+      let bloqueado = false;
+      if (o.numeroLote === null) {
+        bloqueado = tipo === "saida";
+        detalhe = bloqueado
+          ? `${formatNumber(o.saldo)} sem lote (informe o lote no Estoque)`
+          : `sem lote, saldo ${formatNumber(o.saldo)}`;
+      } else {
+        detalhe = `lote ${o.numeroLote}, val. ${formatDate(o.validade)}, saldo ${formatNumber(o.saldo)}`;
+        if (vencido) {
+          detalhe += " (VENCIDO)";
+          bloqueado = tipo === "saida";
+        }
+      }
+      const selecionar =
+        !bloqueado && !jaSelecionou && o.med.id === preselectedMedId;
+      if (selecionar) jaSelecionou = true;
+      return `<option value="${escapeHtml(chave)}" ${bloqueado ? "disabled" : ""} ${selecionar ? "selected" : ""}>${escapeHtml(nome)} — ${escapeHtml(detalhe)}</option>`;
+    })
+    .join("");
 }
 
 // Cache de dias cirúrgicos
@@ -521,229 +628,359 @@ function showSurgicalDayPatients(dayId) {
   infoDiv.classList.remove("hidden");
 }
 
-async function addMedicationRow(preselectedMedId = null) {
+/** Quem pode cadastrar remédio (mesmos perfis da regra do banco). */
+function podeCadastrarMedicamento() {
+  return [
+    "ADMIN",
+    "FARMACEUTICO_RT",
+    "FARMACEUTICO",
+    "TECNICO_FARMACIA",
+    "ENFERMEIRO_RT",
+  ].includes(getSessionProfile()?.role);
+}
+
+let contadorLinhas = 0;
+
+function addMedicationRow(preselectedMedId = null) {
   const tbody = document.getElementById("medications-list-tbody");
   if (!tbody) return;
 
   const tipo = document.getElementById("mov-tipo")?.value;
-  const isSaida = ["saida", "devolucao"].includes(tipo);
-
-  const rowId = `med-row-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-
-  // Para SAÍDAS: buscar medicamentos COM lotes das entradas
-  let medicationOptions = "";
-  if (isSaida) {
-    const raw = await dbReadAll("movements");
-    const entradas = snapshotToArray(raw)
-      .filter((m) => m.tipo === "entrada" && m.numeroLote)
-      .sort((a, b) => {
-        // Ordenar por validade (FEFO)
-        if (a.validade && b.validade) {
-          return new Date(a.validade) - new Date(b.validade);
-        }
-        return 0;
-      });
-
-    // Agrupar por medicamento+lote
-    const lotesMap = new Map();
-    entradas.forEach((e) => {
-      const key = `${e.medicamentoId}|${e.numeroLote}`;
-      if (!lotesMap.has(key)) {
-        lotesMap.set(key, {
-          medicamentoId: e.medicamentoId,
-          medicamentoNome: e.medicamentoNome,
-          medicamentoLista: e.medicamentoLista || "",
-          numeroLote: e.numeroLote,
-          validade: e.validade,
-          qtdAtual: 0,
-        });
-      }
-    });
-
-    // Buscar estoque atual de cada medicamento
-    const lotes = Array.from(lotesMap.values());
-    for (const lote of lotes) {
-      const med = medicationsCache.find((m) => m.id === lote.medicamentoId);
-      if (med) {
-        lote.qtdAtual = med.qtdAtual || 0;
-        lote.unidade = med.unidade || "";
-      }
-    }
-
-    medicationOptions = lotes
-      .map((lote) => {
-        const validadeTexto = lote.validade
-          ? ` (Val: ${formatDate(lote.validade)})`
-          : "";
-        const diasRest = lote.validade ? diasRestantes(lote.validade) : null;
-        const alertaVenc = diasRest !== null && diasRest <= 30 ? "⚠️ " : "";
-
-        return `<option value="${lote.medicamentoId}" 
-        data-qtd="${lote.qtdAtual}" 
-        data-unidade="${lote.unidade}" 
-        data-lista="${lote.medicamentoLista}" 
-        data-lote="${escapeHtml(lote.numeroLote)}" 
-        data-validade="${escapeHtml(lote.validade || "")}" 
-        ${lote.medicamentoId === preselectedMedId ? "selected" : ""}>
-        ${escapeHtml(lote.medicamentoNome)} — ${lote.medicamentoLista} — 📦 ${escapeHtml(lote.numeroLote)}${validadeTexto} ${alertaVenc}
-      </option>`;
-      })
-      .join("");
-  } else {
-    // Para ENTRADA: mostrar medicamentos normalmente
-    medicationOptions = medicationsCache
-      .map(
-        (m) =>
-          `<option value="${m.id}" data-qtd="${m.qtdAtual ?? 0}" data-unidade="${m.unidade || ""}" data-lista="${m.lista || ""}" data-fabricante="${escapeHtml(m.fabricante || "")}" ${m.id === preselectedMedId ? "selected" : ""}>
-        ${escapeHtml(m.nome)} — ${m.lista}
-      </option>`,
-      )
-      .join("");
-  }
-
+  const rowId = `med-row-${++contadorLinhas}`;
   const row = document.createElement("tr");
   row.id = rowId;
-  row.innerHTML = `
-    <td>
-      <select class="form-select form-select-sm medication-select" data-row-id="${rowId}" required>
-        <option value="">Selecione...</option>
-        ${medicationOptions}
-      </select>
-    </td>
-    <td>
-      <input type="number" class="form-input form-input-sm medication-quantity" min="1" step="1" placeholder="Qtd" required data-row-id="${rowId}">
-    </td>
-    <td class="medication-stock-info" data-row-id="${rowId}">
-      <span class="text-muted text-sm">—</span>
-    </td>
-    <td class="text-center">
-      <button type="button" class="btn btn-icon btn-sm btn-danger-ghost" onclick="removeMedicationRow('${rowId}')" title="Remover">
-        ${icon("trash", "icon icon-sm")}
+  row.className = "mov-item";
+
+  const botaoRemover = `
+    <td class="mov-item-remover">
+      <button type="button" class="btn btn-icon btn-sm btn-danger-ghost" data-acao="remover-linha" title="Remover" aria-label="Remover esta medicação">
+        ${icon("trash2", "icon icon-sm")}
       </button>
-    </td>
-  `;
+    </td>`;
+  const campoQuantidade = `
+    <td data-rotulo="Quantidade">
+      <input type="number" class="form-input medication-quantity" min="1" step="1" inputmode="numeric" placeholder="Qtd" aria-label="Quantidade">
+    </td>`;
 
-  tbody.appendChild(row);
-
-  // Event listener para atualizar info de estoque e fornecedor
-  const select = row.querySelector(".medication-select");
-  select.addEventListener("change", () => {
-    updateRowStockInfo(rowId);
-    updateSupplierForEntry();
-  });
-
-  if (preselectedMedId) {
-    updateRowStockInfo(rowId);
-    updateSupplierForEntry();
-  }
-}
-
-function updateRowStockInfo(rowId) {
-  const row = document.getElementById(rowId);
-  if (!row) return;
-
-  const select = row.querySelector(".medication-select");
-  const stockInfo = row.querySelector(".medication-stock-info");
-
-  const selectedOption = select.options[select.selectedIndex];
-  if (!selectedOption || !selectedOption.value) {
-    stockInfo.innerHTML = '<span class="text-muted text-sm">—</span>';
+  if (tipo !== "entrada") {
+    row.innerHTML = `
+      <td data-rotulo="Medicamento e lote">
+        <select class="form-select medication-select" aria-label="Medicamento e lote">
+          <option value="">Selecione...</option>
+          ${opcoesDeLoteHTML(tipo, preselectedMedId)}
+        </select>
+      </td>
+      ${campoQuantidade}
+      <td data-rotulo="Saldo do lote" class="medication-stock-info"></td>
+      ${botaoRemover}`;
+    tbody.appendChild(row);
+    row
+      .querySelector(".medication-select")
+      .addEventListener("change", () => atualizarSaldoDaLinha(row));
+    atualizarSaldoDaLinha(row);
     return;
   }
 
-  const qtd = selectedOption.dataset.qtd || 0;
-  const unidade = selectedOption.dataset.unidade || "";
-  const lista = selectedOption.dataset.lista || "";
+  row.innerHTML = `
+    <td data-rotulo="Medicamento">
+      <input type="text" class="form-input medication-search" list="mov-lista-medicamentos" autocomplete="off" placeholder="Digite para buscar" aria-label="Buscar medicamento">
+      <div class="mov-item-situacao" aria-live="polite"></div>
+    </td>
+    <td data-rotulo="Lote">
+      <input type="text" class="form-input medication-lote" maxlength="50" autocomplete="off" placeholder="Ex: AB1234" aria-label="Lote">
+    </td>
+    <td data-rotulo="Validade">
+      <input type="date" class="form-input medication-validade" aria-label="Validade do lote">
+    </td>
+    ${campoQuantidade}
+    ${botaoRemover}`;
+  tbody.appendChild(row);
 
-  const listasControladas = ["A1", "A2", "A3", "B1", "B2"];
-  const isControlled = listasControladas.includes(lista);
+  const painel = document.createElement("tr");
+  painel.className = "mov-item-novo hidden";
+  painel.dataset.de = rowId;
+  painel.innerHTML = `<td colspan="5"><div class="mov-novo-cadastro"></div></td>`;
+  tbody.appendChild(painel);
 
-  stockInfo.innerHTML = `
-    <span class="text-sm ${qtd <= 0 ? "text-danger" : qtd <= 5 ? "text-warning" : ""}">
-      ${formatNumber(qtd)} ${unidade}
+  const busca = row.querySelector(".medication-search");
+  busca.addEventListener("input", () => atualizarSituacaoDaBusca(row));
+  if (preselectedMedId) {
+    const item = [...buscaMedicamentos.values()].find(
+      (i) => i.med.id === preselectedMedId,
+    );
+    if (item) busca.value = item.rotulo;
+  }
+  atualizarSituacaoDaBusca(row);
+}
+
+/** Cadastro correspondente ao texto digitado na linha de entrada (ou null). */
+function medicamentoDaBusca(row) {
+  const texto = row.querySelector(".medication-search").value.trim();
+  return buscaMedicamentos.get(normalizeSearch(texto))?.med || null;
+}
+
+function painelDaLinha(row) {
+  return document.querySelector(`.mov-item-novo[data-de="${row.id}"]`);
+}
+
+/** Mostra, embaixo da busca, o saldo do remédio ou a opção de cadastrar. */
+function atualizarSituacaoDaBusca(row) {
+  const el = row.querySelector(".mov-item-situacao");
+  if (row.dataset.novo) {
+    el.innerHTML = `Preencha o cadastro abaixo. <button type="button" class="btn-link" data-acao="voltar-busca">Usar um já cadastrado</button>`;
+    return;
+  }
+  const med = medicamentoDaBusca(row);
+  if (med) {
+    el.textContent = `Saldo atual: ${formatNumber(med.qtdAtual ?? 0)} ${med.unidade || ""}`;
+    const fornecedor = document.getElementById("mov-fornecedor");
+    if (fornecedor && !fornecedor.value) fornecedor.value = med.fabricante || "";
+    return;
+  }
+  const texto = row.querySelector(".medication-search").value.trim();
+  if (podeCadastrarMedicamento()) {
+    el.innerHTML = `${texto ? "Escolha na lista ou" : "Não está na lista?"} <button type="button" class="btn-link" data-acao="cadastrar-novo">Cadastrar remédio novo</button>`;
+  } else {
+    el.textContent = texto
+      ? "Escolha um remédio da lista. Se não existir, peça o cadastro à farmácia."
+      : "";
+  }
+}
+
+function abrirCadastroNaLinha(row) {
+  const busca = row.querySelector(".medication-search");
+  const painel = painelDaLinha(row);
+  row.dataset.novo = "1";
+  busca.disabled = true;
+  painel.querySelector(".mov-novo-cadastro").innerHTML = `
+    <p class="mov-novo-titulo">Remédio novo</p>
+    ${camposMedicamentoHTML(`${row.id}-novo`, { nome: busca.value.trim() })}`;
+  painel.classList.remove("hidden");
+  atualizarSituacaoDaBusca(row);
+  painel.querySelector('[data-campo="nome"]').focus();
+}
+
+function fecharCadastroNaLinha(row) {
+  const busca = row.querySelector(".medication-search");
+  const painel = painelDaLinha(row);
+  delete row.dataset.novo;
+  painel.classList.add("hidden");
+  painel.querySelector(".mov-novo-cadastro").innerHTML = "";
+  busca.disabled = false;
+  atualizarSituacaoDaBusca(row);
+  busca.focus();
+}
+
+function atualizarSaldoDaLinha(row) {
+  const el = row.querySelector(".medication-stock-info");
+  const opcao = opcoesDeLote.get(row.querySelector(".medication-select").value);
+  if (!opcao) {
+    el.innerHTML = '<span class="text-muted text-sm">—</span>';
+    return;
+  }
+  el.innerHTML = `
+    <span class="text-sm ${opcao.saldo <= 0 ? "text-danger" : opcao.saldo <= 5 ? "text-warning" : ""}">
+      ${formatNumber(opcao.saldo)} ${escapeHtml(opcao.med.unidade || "")}
     </span>
-    ${isControlled ? `<span class="badge badge-danger badge-sm ml-1">${lista}</span>` : ""}
-  `;
+    ${LISTAS_EXIGEM_SNCR.includes(opcao.med.lista) ? `<span class="badge badge-danger badge-sm ml-1">${opcao.med.lista}</span>` : ""}`;
+}
+
+function removeMedicationRow(row) {
+  painelDaLinha(row)?.remove();
+  row.remove();
+  // Sempre sobra pelo menos uma linha para preencher
+  if (!document.querySelector("#medications-list-tbody .mov-item")) {
+    addMedicationRow();
+  }
 }
 
 /**
- * Atualiza o campo de fornecedor quando tipo=entrada e seleciona medicamento
+ * Lê e valida as linhas. Linha totalmente vazia é ignorada; linha pela metade
+ * é erro (antes ela era descartada sem aviso).
+ * @returns {{itens: Object[], erro: string|null}}
  */
-function updateSupplierForEntry() {
-  const tipo = document.getElementById("mov-tipo")?.value;
-  if (tipo !== "entrada") return;
+function lerLinhas(tipo) {
+  const itens = [];
+  let erro = null;
+  const marcar = (input, msg) => {
+    input.classList.add("error");
+    erro ??= msg;
+  };
 
-  const fornecedorInput = document.getElementById("mov-fornecedor");
-  if (!fornecedorInput) return;
+  const linhas = [
+    ...document.querySelectorAll("#medications-list-tbody .mov-item"),
+  ];
+  document
+    .querySelectorAll("#medications-list-tbody .error")
+    .forEach((el) => el.classList.remove("error"));
 
-  // Pegar o primeiro medicamento selecionado (se houver)
-  const tbody = document.getElementById("medications-list-tbody");
-  if (!tbody) return;
+  // lote → validade desta mesma entrada, para pegar divergência entre linhas
+  const validadesDaTela = new Map();
 
-  const firstSelect = tbody.querySelector(".medication-select");
-  if (!firstSelect || !firstSelect.value) {
-    fornecedorInput.value = "";
-    return;
+  for (const row of linhas) {
+    const inputQtd = row.querySelector(".medication-quantity");
+    const quantidade = Number(inputQtd.value);
+    const qtdOk = Number.isInteger(quantidade) && quantidade > 0;
+
+    if (tipo !== "entrada") {
+      const select = row.querySelector(".medication-select");
+      if (!select.value && !inputQtd.value) continue;
+      const opcao = opcoesDeLote.get(select.value);
+      if (!opcao) {
+        marcar(select, "Selecione o medicamento e o lote.");
+        continue;
+      }
+      if (!qtdOk) {
+        marcar(inputQtd, `${opcao.med.nome}: informe a quantidade.`);
+        continue;
+      }
+      itens.push({
+        row,
+        id: opcao.med.id,
+        chaveOpcao: select.value,
+        nome: opcao.med.nome,
+        lista: opcao.med.lista || "",
+        unidade: opcao.med.unidade || "",
+        numeroLote: opcao.numeroLote,
+        validade: opcao.validade || null,
+        quantidade,
+      });
+      continue;
+    }
+
+    const busca = row.querySelector(".medication-search");
+    const inputLote = row.querySelector(".medication-lote");
+    const inputValidade = row.querySelector(".medication-validade");
+    const novo = !!row.dataset.novo;
+    if (
+      !novo &&
+      ![busca, inputLote, inputValidade, inputQtd].some((i) => i.value.trim())
+    )
+      continue;
+
+    let cadastro = null;
+    if (novo) {
+      const painel = painelDaLinha(row);
+      if (!validarCamposMedicamento(painel, medicationsCache)) {
+        erro ??= "Complete o cadastro do remédio novo.";
+      }
+      cadastro = lerCamposMedicamento(painel);
+      if (
+        itens.some(
+          (i) =>
+            i.cadastro &&
+            chaveMedicamento(i.cadastro) === chaveMedicamento(cadastro),
+        )
+      ) {
+        erro ??= `${cadastro.nome} foi cadastrado em duas linhas. Registre o primeiro lote e depois faça outra entrada para o segundo.`;
+      }
+    } else {
+      cadastro = medicamentoDaBusca(row);
+      if (!cadastro) {
+        marcar(
+          busca,
+          "Escolha o medicamento na lista ou cadastre um remédio novo.",
+        );
+        continue;
+      }
+    }
+
+    const nome = cadastro.nome || "Remédio novo";
+    let numeroLote = inputLote.value.trim();
+    const validade = inputValidade.value;
+    if (!numeroLote) marcar(inputLote, `${nome}: informe o lote.`);
+    if (!validade) marcar(inputValidade, `${nome}: informe a validade.`);
+    if (!qtdOk) marcar(inputQtd, `${nome}: informe a quantidade.`);
+
+    // Mesmo lote não pode ter duas validades: um dos dois foi digitado errado
+    if (numeroLote && validade && !novo) {
+      const chave = normalizarLote(numeroLote);
+      const existente = lotesCache
+        .get(cadastro.id)
+        ?.lotes.find((l) => l.chave === chave);
+      const outraValidade =
+        existente?.validade || validadesDaTela.get(`${cadastro.id}|${chave}`);
+      if (
+        outraValidade &&
+        diasRestantes(outraValidade) !== diasRestantes(validade)
+      ) {
+        marcar(
+          inputValidade,
+          `${nome}: o lote ${numeroLote} já está registrado com validade ${formatDate(outraValidade)}. Confira o lote e a data.`,
+        );
+      }
+      validadesDaTela.set(`${cadastro.id}|${chave}`, validade);
+      if (existente) numeroLote = existente.numeroLote;
+    }
+
+    itens.push({
+      row,
+      id: novo ? null : cadastro.id,
+      cadastro: novo ? cadastro : null,
+      nome,
+      lista: cadastro.lista || "",
+      unidade: cadastro.unidade || "",
+      numeroLote,
+      validade,
+      quantidade,
+    });
   }
 
-  const selectedOption = firstSelect.options[firstSelect.selectedIndex];
-  const fabricante = selectedOption.dataset.fabricante || "";
-
-  fornecedorInput.value = fabricante;
+  if (!itens.length && !erro) erro = "Adicione pelo menos uma medicação.";
+  return { itens, erro };
 }
 
-window.removeMedicationRow = function (rowId) {
-  const row = document.getElementById(rowId);
-  if (row) row.remove();
-
-  // Se não houver mais linhas, adicionar uma vazia
-  const tbody = document.getElementById("medications-list-tbody");
-  if (tbody && tbody.children.length === 0) {
-    addMedicationRow();
+/** Confere se cada lote e cada remédio cobrem o que vai sair. */
+function erroDeSaldo(itens) {
+  const porLote = new Map();
+  const porMed = new Map();
+  for (const i of itens) {
+    porLote.set(i.chaveOpcao, (porLote.get(i.chaveOpcao) || 0) + i.quantidade);
+    porMed.set(i.id, (porMed.get(i.id) || 0) + i.quantidade);
   }
-};
-
-function getMedicationsFromRows() {
-  const tbody = document.getElementById("medications-list-tbody");
-  if (!tbody) return [];
-
-  const tipo = document.getElementById("mov-tipo")?.value;
-  const isSaida = ["saida", "devolucao"].includes(tipo);
-
-  const medications = [];
-  const rows = tbody.querySelectorAll("tr");
-
-  rows.forEach((row) => {
-    const select = row.querySelector(".medication-select");
-    const quantityInput = row.querySelector(".medication-quantity");
-
-    if (select && select.value && quantityInput && quantityInput.value) {
-      const selectedOption = select.options[select.selectedIndex];
-      const medData = {
-        id: select.value,
-        nome: selectedOption.text.split(" — ")[0],
-        lista: selectedOption.dataset.lista || "",
-        qtdAtual: parseInt(selectedOption.dataset.qtd) || 0,
-        unidade: selectedOption.dataset.unidade || "",
-        quantidade: parseInt(quantityInput.value) || 0,
-      };
-
-      // Se for saída, incluir o lote e a validade do lote (data-attributes)
-      if (isSaida && selectedOption.dataset.lote) {
-        medData.numeroLote = selectedOption.dataset.lote;
-        medData.validade = selectedOption.dataset.validade || null;
-      }
-
-      medications.push(medData);
+  for (const i of itens) {
+    const saldoLote = opcoesDeLote.get(i.chaveOpcao)?.saldo ?? 0;
+    if (porLote.get(i.chaveOpcao) > saldoLote) {
+      return `${i.nome}${i.numeroLote ? `, lote ${i.numeroLote}` : ""}: saldo insuficiente. Disponível: ${formatNumber(saldoLote)}.`;
     }
-  });
-
-  return medications;
+    const saldoMed =
+      Number(medicationsCache.find((m) => m.id === i.id)?.qtdAtual) || 0;
+    if (porMed.get(i.id) > saldoMed) {
+      return `${i.nome}: estoque insuficiente. Disponível: ${formatNumber(saldoMed)}.`;
+    }
+  }
+  return null;
 }
 
 // ============================================================
 // SALVAR MOVIMENTAÇÃO (MÚLTIPLAS MEDICAÇÕES)
 // ============================================================
+
+/**
+ * Altera o saldo e grava a movimentação de um remédio já cadastrado.
+ * @returns {Promise<string>} id da movimentação
+ */
+async function registrarComEstoque(med, movData, { decrementa, incrementa, uid }) {
+  // 1) Atualizar estoque primeiro (transação atômica — falha se faltar saldo)
+  if (decrementa) await decrementarEstoque(med.id, med.quantidade, uid);
+  if (incrementa) await incrementarEstoque(med.id, med.quantidade, uid);
+
+  // 2) Registrar a movimentação; se falhar, estorna o estoque
+  try {
+    return await dbCreate("movements", movData);
+  } catch (createErr) {
+    try {
+      await ajustarEstoque(
+        med.id,
+        decrementa ? med.quantidade : -med.quantidade,
+        uid,
+      );
+    } catch (revErr) {
+      console.error("Falha ao estornar estoque:", revErr);
+    }
+    throw createErr;
+  }
+}
 
 async function saveMovement(formData) {
   const profile = getSessionProfile();
@@ -759,13 +996,13 @@ async function saveMovement(formData) {
   const dataHoraStr = formData.get("dataHora");
 
   // Obter lista de medicações
-  const medications = getMedicationsFromRows();
+  const { itens: medications, erro: erroLinhas } = lerLinhas(tipo);
 
   // Validações
   let valid = true;
 
-  if (medications.length === 0) {
-    setErr("err-mov-medications", "Adicione pelo menos uma medicação.");
+  if (erroLinhas) {
+    setErr("err-mov-medications", erroLinhas);
     valid = false;
   }
 
@@ -798,18 +1035,6 @@ async function saveMovement(formData) {
     valid = false;
   }
 
-  // Validar validade para entradas
-  if (tipo === "entrada" && !formData.get("validade")) {
-    setErr("err-mov-validade", "Informe a validade deste lote.");
-    valid = false;
-  }
-
-  // Validar lote para entradas
-  if (tipo === "entrada" && !formData.get("numeroLoteEntrada")?.trim()) {
-    setErr("err-mov-medications", "Informe o número do lote para entrada.");
-    valid = false;
-  }
-
   if (["perda", "descarte"].includes(tipo) && !formData.get("causa")) {
     setErr("err-mov-causa", "Informe a causa.");
     valid = false;
@@ -821,23 +1046,23 @@ async function saveMovement(formData) {
   btn.disabled = true;
   btn.innerHTML = `${icon("loading", "icon icon-sm")} Registrando ${medications.length} medicação(ões)...`;
 
+  const salvos = [];
   try {
     const decrementa = ["saida", "perda", "descarte"].includes(tipo);
     const incrementa = ["entrada", "devolucao"].includes(tipo);
-    const listasControladas = ["A1", "A2", "A3", "B1", "B2"];
+
+    // Saldo relido agora: alguém pode ter movimentado com esta tela aberta
+    if (decrementa) {
+      await loadMedicationsCache();
+      const erroSaldo = erroDeSaldo(medications);
+      if (erroSaldo) {
+        setErr("err-mov-medications", erroSaldo);
+        return;
+      }
+    }
 
     // Validar cada medicação
     for (const med of medications) {
-      if (decrementa && med.qtdAtual < med.quantidade) {
-        setErr(
-          "err-mov-medications",
-          `${med.nome}: Estoque insuficiente. Disponível: ${med.qtdAtual}.`,
-        );
-        btn.disabled = false;
-        btn.innerHTML = `${icon("check", "icon icon-sm")} Registrar`;
-        return;
-      }
-
       // Bloquear saída de lote vencido (a validade vem da entrada do lote)
       if (tipo === "saida" && estaVencido(med.validade)) {
         setErr(
@@ -850,7 +1075,7 @@ async function saveMovement(formData) {
       }
 
       // Verificar SNCR para controlados
-      if (tipo === "saida" && listasControladas.includes(med.lista)) {
+      if (tipo === "saida" && LISTAS_EXIGEM_SNCR.includes(med.lista)) {
         const sncr = formData.get("sncr")?.trim();
         if (!sncr) {
           setErr(
@@ -891,7 +1116,6 @@ async function saveMovement(formData) {
       crmResponsavel: formData.get("crmResponsavel")?.trim() || null,
       notaFiscal: formData.get("notaFiscal")?.trim() || null,
       fornecedor: formData.get("fornecedor")?.trim() || null,
-      validade: formData.get("validade") || null,
       causa: formData.get("causa") || null,
       justificativa: formData.get("justificativa")?.trim() || null,
       sncr: formData.get("sncr")?.trim() || null,
@@ -901,19 +1125,8 @@ async function saveMovement(formData) {
     };
 
     // Criar uma movimentação para cada medicação
-    const createdMovements = [];
     for (let i = 0; i < medications.length; i++) {
       const med = medications[i];
-
-      // Capturar número do lote conforme o tipo de movimentação
-      let numeroLote = null;
-      if (tipo === "entrada") {
-        numeroLote = formData.get("numeroLoteEntrada")?.trim();
-      } else if (["saida", "devolucao"].includes(tipo) && med.numeroLote) {
-        numeroLote = med.numeroLote; // Vem do select de lote
-      } else if (formData.get("numeroLoteSaida")?.trim()) {
-        numeroLote = formData.get("numeroLoteSaida")?.trim();
-      }
 
       const movData = {
         ...commonData,
@@ -921,31 +1134,39 @@ async function saveMovement(formData) {
         medicamentoNome: med.nome,
         medicamentoLista: med.lista,
         quantidade: med.quantidade,
-        numeroLote: numeroLote,
+        numeroLote: med.numeroLote || null,
+        validade: med.validade || null,
         protocolo:
           medications.length > 1 ? `${baseProtocol}-${i + 1}` : baseProtocol,
       };
 
-      // 1) Atualizar estoque primeiro (transação atômica — falha se faltar saldo)
-      if (decrementa)
-        await decrementarEstoque(med.id, med.quantidade, profile.uid || "");
-      if (incrementa)
-        await incrementarEstoque(med.id, med.quantidade, profile.uid || "");
-
-      // 2) Registrar a movimentação; se falhar, estorna o estoque
       let movId;
-      try {
-        movId = await dbCreate("movements", movData);
-      } catch (createErr) {
-        const estorno = decrementa ? med.quantidade : incrementa ? -med.quantidade : 0;
-        if (estorno !== 0) {
-          try {
-            await ajustarEstoque(med.id, estorno, profile.uid || "");
-          } catch (revErr) {
-            console.error("Falha ao estornar estoque:", revErr);
-          }
+      if (med.cadastro) {
+        // Remédio novo: cadastro + entrada numa gravação só
+        const criado = await criarMedicamentoComEntrada(
+          med.cadastro,
+          movData,
+          profile.uid || "",
+        );
+        movId = criado.movId;
+        try {
+          await auditLog({
+            uid: profile.uid || "",
+            userName: profile.nome,
+            action: "CREATE_MEDICATION",
+            module: "medications",
+            recordId: criado.medId,
+            details: `Medicamento criado na entrada ${movData.protocolo}: ${med.nome}`,
+          });
+        } catch (auditErr) {
+          console.warn("Erro ao registrar auditoria:", auditErr);
         }
-        throw createErr;
+      } else {
+        movId = await registrarComEstoque(med, movData, {
+          decrementa,
+          incrementa,
+          uid: profile.uid || "",
+        });
       }
 
       // Auditoria em try/catch separado
@@ -962,13 +1183,13 @@ async function saveMovement(formData) {
         console.warn("Erro ao registrar auditoria:", auditErr);
       }
 
-      createdMovements.push({ movId, med, movData });
+      salvos.push({ movId, med, movData });
     }
 
     // ⚠️ ALERTA REGULATÓRIO: desvio/roubo exige notificação à VISA (Port. 344/98 Art. 56)
     const causa = formData.get("causa");
     if (causa === "desvio") {
-      for (const { movId, med, movData } of createdMovements) {
+      for (const { movId, med, movData } of salvos) {
         try {
           await auditLog({
             uid: profile.uid || "",
@@ -1006,9 +1227,19 @@ async function saveMovement(formData) {
       `Protocolo: ${baseProtocol}${causa === "desvio" ? " — NOTIFICAR VISA!" : ""}`,
     );
   } catch (err) {
-    showToast("error", "Erro ao registrar", friendlyError(err));
-    btn.disabled = false;
-    btn.innerHTML = `${icon("check", "icon icon-sm")} Registrar`;
+    if (!salvos.length) {
+      showToast("error", "Erro ao registrar", friendlyError(err));
+      return;
+    }
+    // Parte já foi gravada: tira essas linhas da tela para um novo clique em
+    // "Registrar" não lançar a mesma medicação duas vezes.
+    salvos.forEach(({ med }) => removeMedicationRow(med.row));
+    document.getElementById("mov-protocolo").value = generateProtocol();
+    const msg = `${salvos.length} de ${medications.length} já foram registradas e saíram da lista. As que ficaram não foram salvas: ${friendlyError(err)}`;
+    setErr("err-mov-medications", msg);
+    showToast("error", "Registro incompleto", msg);
+    await loadMedicationsCache().catch(() => {});
+    await loadMovements().catch(() => {});
     return;
   } finally {
     btn.disabled = false;
@@ -1121,7 +1352,7 @@ function renderMovsTable(movs, page = 1) {
       <td>
         <div class="cell-primary">${formatDateTime(mov.dataHora)}</div>
       </td>
-      <td><span class="badge ${tipoClass[mov.tipo] || "badge-neutral"}">${labelTipoMovimento(mov.tipo)}</span></td>
+      <td><span class="badge ${tipoClass[mov.tipo] || "badge-neutral"}">${mov.saldoInicial ? "Saldo inicial" : labelTipoMovimento(mov.tipo)}</span></td>
       <td>
         <div class="cell-primary">${escapeHtml(mov.medicamentoNome || "—")}</div>
         ${mov.medicamentoLista ? `<span class="badge badge-sm ${badgeClassLista(mov.medicamentoLista)}">${mov.medicamentoLista}</span>` : ""}
@@ -1253,7 +1484,7 @@ function exportMovementsCSV() {
     "Nº Lote": m.numeroLote || "",
     Protocolo: m.protocolo || "",
     "Data/Hora": formatDateTime(m.dataHora),
-    Tipo: labelTipoMovimento(m.tipo),
+    Tipo: m.saldoInicial ? "Saldo inicial" : labelTipoMovimento(m.tipo),
     Medicamento: m.medicamentoNome || "",
     Lista: m.medicamentoLista || "",
     Quantidade: m.quantidade,
@@ -1317,6 +1548,18 @@ function setupMovementsListeners() {
       addMedicationRow();
     });
 
+  // Ações dentro das linhas de medicação
+  document
+    .getElementById("medications-list-tbody")
+    ?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-acao]");
+      const row = btn?.closest(".mov-item");
+      if (!row) return;
+      if (btn.dataset.acao === "remover-linha") removeMedicationRow(row);
+      if (btn.dataset.acao === "cadastrar-novo") abrirCadastroNaLinha(row);
+      if (btn.dataset.acao === "voltar-busca") fecharCadastroNaLinha(row);
+    });
+
   // Listener para seleção de dia cirúrgico
   document
     .getElementById("mov-dia-cirurgico")
@@ -1354,7 +1597,9 @@ function setupMovementsListeners() {
       const motivo = await promptDialog({
         title: "Cancelar movimentação",
         message:
-          "O estoque será revertido e o registro original permanece na trilha de auditoria, marcado como cancelado.",
+          mov.saldoInicial
+            ? "O saldo total não muda: esta quantidade volta a aparecer como saldo sem lote no Estoque. O registro continua na auditoria, marcado como cancelado."
+            : "O estoque será revertido e o registro original permanece na trilha de auditoria, marcado como cancelado.",
         details: [
           { label: "Protocolo", value: mov.protocolo || "—" },
           { label: "Tipo", value: labelTipoMovimento(mov.tipo) },
@@ -1373,13 +1618,23 @@ function setupMovementsListeners() {
       // Cancelar uma entrada/devolução tira do estoque: se o saldo atual não
       // cobre, o cancelamento deixaria o saldo negativo. Barra antes de gravar.
       if (["entrada", "devolucao"].includes(mov.tipo)) {
-        const medAtual = await dbRead("medications", mov.medicamentoId);
+        const [medAtual, rawMovs] = await Promise.all([
+          dbRead("medications", mov.medicamentoId),
+          dbReadAll("movements"),
+        ]);
         const saldo = Number(medAtual?.qtdAtual) || 0;
-        if (saldo < Number(mov.quantidade)) {
+        const lote = calcularLotes(
+          medAtual,
+          snapshotToArray(rawMovs).filter(
+            (m) => m.medicamentoId === mov.medicamentoId,
+          ),
+        ).lotes.find((l) => l.chave === normalizarLote(mov.numeroLote));
+        const disponivel = Math.min(saldo, lote ? lote.saldo : saldo);
+        if (disponivel < Number(mov.quantidade)) {
           showToast(
             "error",
             "Cancelamento bloqueado",
-            `O saldo atual de ${mov.medicamentoNome || "o medicamento"} é ${formatNumber(saldo)}, menor que os ${formatNumber(mov.quantidade)} desta entrada (parte já foi usada). Registre a perda/descarte correspondente ou corrija pelo inventário.`,
+            `${mov.medicamentoNome || "O medicamento"}${mov.numeroLote ? `, lote ${mov.numeroLote}` : ""} tem ${formatNumber(disponivel)} em estoque, menos que os ${formatNumber(mov.quantidade)} deste registro (parte já foi usada). Cancele antes as saídas deste lote ou registre a perda.`,
           );
           return;
         }
@@ -1399,7 +1654,9 @@ function setupMovementsListeners() {
         const tiposDecremento = ["saida", "perda", "descarte"];
         const tiposIncremento = ["entrada", "devolucao"];
         try {
-          if (tiposDecremento.includes(mov.tipo)) {
+          if (mov.saldoInicial) {
+            // Saldo inicial só deu lote a um saldo que já existia: não estorna
+          } else if (tiposDecremento.includes(mov.tipo)) {
             // Se foi saída/perda/descarte, devolver ao estoque (incrementar)
             await incrementarEstoque(
               mov.medicamentoId,
@@ -1439,7 +1696,9 @@ function setupMovementsListeners() {
         showToast(
           "success",
           "Movimentação cancelada.",
-          "Estoque revertido. Registro mantido na trilha de auditoria.",
+          mov.saldoInicial
+            ? "O saldo voltou a ficar sem lote. Registro mantido na trilha de auditoria."
+            : "Estoque revertido. Registro mantido na trilha de auditoria.",
         );
 
         // Auditoria em try/catch separado
@@ -1450,7 +1709,7 @@ function setupMovementsListeners() {
             action: "CANCEL_MOVEMENT",
             module: "movements",
             recordId: movId,
-            details: `Movimentação ${mov.tipo} cancelada e estoque revertido (${mov.quantidade}x ${mov.medicamentoNome}). Motivo: ${motivo.trim()}`,
+            details: `Movimentação ${mov.tipo} cancelada${mov.saldoInicial ? " (saldo inicial, total mantido)" : " e estoque revertido"} (${mov.quantidade}x ${mov.medicamentoNome}). Motivo: ${motivo.trim()}`,
           });
         } catch (auditErr) {
           console.warn(

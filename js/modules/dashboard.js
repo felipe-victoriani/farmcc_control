@@ -3,7 +3,9 @@
  * @description Módulo de Dashboard: KPIs, movimentações recentes e alertas.
  */
 
-import { dbReadAll } from "../core/db.js";
+import { dbRead, dbReadAll } from "../core/db.js";
+import { getSessionProfile } from "../core/auth.js";
+import { situacaoBackup } from "../shared/backup-status.js";
 import { icon } from "../shared/icons.js";
 import { checkAllAlerts, updateAlertBadges } from "../shared/notifications.js";
 import {
@@ -47,6 +49,8 @@ export async function renderDashboard() {
         <p class="section-subtitle">Visão geral do sistema — ${formatDate(Date.now())}</p>
       </div>
     </div>
+
+    <div id="dash-backup" class="hidden"></div>
 
     <!-- KPIs -->
     <div class="kpi-grid" id="dash-kpi-grid">
@@ -110,6 +114,22 @@ export async function renderDashboard() {
   `;
 
   loadDashboardData();
+  avisarBackup();
+}
+
+/** Só quem pode resolver vê, e só quando há problema. */
+async function avisarBackup() {
+  if (!["ADMIN", "FARMACEUTICO_RT"].includes(getSessionProfile()?.role)) return;
+  let b;
+  try {
+    b = situacaoBackup(await dbRead("settings", "backup"));
+  } catch {
+    return; // sem leitura não dá para afirmar nada
+  }
+  const el = document.getElementById("dash-backup");
+  if (b.ok || !el) return;
+  el.className = "alert alert-warning mb-3";
+  el.innerHTML = `${icon("alertTriangle", "icon icon-sm")}<span><strong>${escapeHtml(b.titulo)}.</strong> ${escapeHtml(b.texto)}</span>`;
 }
 
 async function loadDashboardData() {
@@ -131,14 +151,11 @@ async function loadDashboardData() {
       (m) => m.dataHora && new Date(m.dataHora) >= hoje,
     );
     const saidasHoje = movsHoje.filter((m) => m.tipo === "saida").length;
-    const vencidos = meds.filter(
-      (m) =>
-        m.validade && new Date(m.validade) < new Date() && m.status === "ativo",
-    ).length;
     const baixoEstoque = meds.filter(
       (m) => m.qtdMinima != null && (m.qtdAtual ?? 0) < m.qtdMinima,
     ).length;
     const alerts = await checkAllAlerts();
+    const vencidos = alerts.expiry.filter((a) => a.diasRestantes < 0).length;
 
     document.getElementById("dash-kpi-grid").innerHTML = `
       <div class="kpi-card" data-tooltip="Medicamentos Ativos: ${meds.filter((m) => m.status === "ativo").length} de ${meds.length} cadastrados">
@@ -151,7 +168,7 @@ async function loadDashboardData() {
       </div>
       <div class="kpi-card ${vencidos > 0 ? "kpi-card-danger" : ""}" data-tooltip="Vencidos: ${vencidos} | Estoque baixo: ${baixoEstoque}">
         <div class="kpi-icon kpi-icon-red">${icon("expiry", "icon icon-md")}</div>
-        <div class="kpi-body"><p class="kpi-label">Medicamentos Vencidos</p><p class="kpi-value">${vencidos}</p><p class="kpi-sub">${baixoEstoque} com estoque baixo</p></div>
+        <div class="kpi-body"><p class="kpi-label">Lotes Vencidos</p><p class="kpi-value">${vencidos}</p><p class="kpi-sub">${baixoEstoque} com estoque baixo</p></div>
       </div>
       <div class="kpi-card ${alerts.total > 0 ? "kpi-card-warning" : ""}" data-tooltip="Alertas: ${alerts.total} total | ${alerts.expiry.length} validade(s) | ${alerts.stock.length} estoque(s)">
         <div class="kpi-icon kpi-icon-yellow">${icon("bell", "icon icon-md")}</div>
@@ -193,7 +210,7 @@ async function loadDashboardData() {
               a.severity === "critical" ? "xCircle" : "alertTriangle";
             const message =
               a.type === "expiry"
-                ? `${a.nome} ${a.diasRestantes < 0 ? `vencido há ${Math.abs(a.diasRestantes)} dia(s)` : `vence em ${a.diasRestantes} dia(s)`}`
+                ? `${a.nome}${a.lote !== "—" ? ` (lote ${a.lote})` : ""} ${a.diasRestantes < 0 ? `vencido há ${Math.abs(a.diasRestantes)} dia(s)` : `vence em ${a.diasRestantes} dia(s)`}`
                 : `${a.nome} ${a.qtdAtual <= 0 ? "sem estoque" : `estoque baixo (${a.qtdAtual}/${a.qtdMinima})`}`;
             return `<li class="alert-list-item alert-list-${a.severity}">
           ${icon(iconName, "icon icon-sm")}

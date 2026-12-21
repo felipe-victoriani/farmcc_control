@@ -64,31 +64,27 @@ O dashboard exibe em tempo real:
 
 **Menu → Estoque**
 
-### Quando usar
+O Estoque é para **consultar**: saldo, lotes, validades e histórico. Remédio novo e quantidade entram sempre por **Movimentações → Entrada** (seção 4). O botão **"Registrar entrada"** leva direto para lá.
 
-Ao receber um novo medicamento pela primeira vez no sistema, ou ao cadastrar itens ainda não registrados.
+### Ver os lotes de um remédio
 
-### Passo a passo
+Clique no ícone de relógio ("Lotes e histórico") na linha do remédio. O painel mostra o saldo e a validade de cada lote e as últimas movimentações.
 
-1. Clique em **"Novo Medicamento"**
-2. Preencha os campos obrigatórios:
-   - **Nome do Medicamento** — nome comercial ou DCI (ex: Fentanila Citrato)
-   - **DCB/DCI** — Denominação Comum Brasileira (ex: FENTANILA)
-   - **Lista (Portaria 344/98)** — A1, A2, B1, B2, C1, C2, C3 ou Não Controlado
-   - **Categoria** — Analgésico, Anestésico, Sedativo etc.
-   - **Unidade** — Ampola, Frasco, Comprimido etc.
-   - **Qtd. Atual** — quantidade física no estoque no momento do cadastro
-   - **Qtd. Mínima** — a partir de qual quantidade o sistema alerta (ex: 20)
-3. Preencha os campos complementares:
-   - Concentração, Apresentação, Lote, Fabricante
-   - Validade (data de vencimento do lote atual)
-   - Registro ANVISA
-   - Observações de armazenamento
-4. Clique em **"Salvar Medicamento"**
+### Corrigir um cadastro
 
-### Resultado
+Clique no lápis ("Editar cadastro") para mudar nome, lista, categoria, quantidade mínima etc. A quantidade em estoque não muda por aqui.
 
-O medicamento aparece na tabela de estoque com barra visual de quantidade e badge da lista ANVISA.
+### Saldo sem lote
+
+Aparece quando a quantidade foi digitada no cadastro antigo, sem uma entrada. Sem lote, esse saldo não pode sair nem ter a validade acompanhada. Para resolver:
+
+1. No aviso amarelo do Estoque, clique em **"Mostrar"**
+2. Abra **"Lotes e histórico"** do remédio e clique em **"Informar lote"**
+3. Confira na prateleira e informe quantas existem, o lote e a validade
+4. Se contou menos que o sistema, diga se o resto é de outro lote ou se não existe e deve sair do saldo
+5. Clique em **"Salvar saldo"**
+
+Só ADMIN, Farmacêutico RT e Farmacêutico podem fazer isso. Tudo fica registrado na auditoria.
 
 ---
 
@@ -107,15 +103,13 @@ _ou_
 ### Passo a passo
 
 1. Clique em **"Entrada"** (botão verde)
-2. Preencha o modal:
-   - **Medicamento** — selecione da lista suspensa
-   - **Quantidade** — unidades recebidas
-   - **Lote** — número do lote do fornecedor
-   - **Validade** — data de vencimento do lote
-   - **Nota Fiscal / Documento** — número da NF (opcional)
-   - **Justificativa** — observações sobre a entrada
-3. O sistema gera automaticamente o **número de protocolo**
-4. Clique em **"Registrar"**
+2. Em **Medicamento**, digite para buscar e escolha na lista
+   - **Remédio novo?** Clique em **"Cadastrar remédio novo"** e preencha os campos que abrem ali mesmo. O cadastro e a entrada são salvos juntos
+3. Preencha **Lote**, **Validade** e **Quantidade** na mesma linha
+   - Para outro remédio, ou o mesmo remédio com outro lote, clique em **"Adicionar Medicação"**
+4. Se quiser, informe **Nota Fiscal**, **Fornecedor** e **Justificativa**
+5. O sistema gera automaticamente o **número de protocolo**
+6. Clique em **"Registrar"**
 
 ### Resultado
 
@@ -266,11 +260,13 @@ Após cada coleta de resíduos farmacêuticos pela empresa coletora licenciada.
 1. Selecione o **mês** e o **ano**
 2. Clique em **"Gerar Relatório"**
 3. O sistema calcula automaticamente:
-   - Saldo inicial (baseado nas movimentações do período)
+   - **Saldo anterior** — o que havia em cada lote no início do mês
    - Entradas do mês
    - Saídas do mês
    - Perdas/Desvios
-   - **Saldo final**
+   - **Saldo final** — saldo anterior + entradas − saídas − perdas
+   - Lote parado também aparece, porque tem saldo
+   - Se surgir o aviso **"Confira antes de imprimir"**, o estoque de hoje não bate com as movimentações: resolva antes de assinar. O aviso não sai na impressão
 4. Clique em **"Imprimir"** — documento formatado para assinatura do RT
 
 ### Mapa de Consumo por Cirurgia

@@ -274,6 +274,38 @@ export async function registrarMovimentacao(
 }
 
 /**
+ * Cadastra um medicamento novo JUNTO com a primeira entrada, numa gravação só:
+ * ou salva os dois, ou nenhum. O saldo já nasce igual à quantidade da entrada.
+ * @param {Object} med  - dados do cadastro (sem quantidade)
+ * @param {Object} mov  - dados da movimentação de entrada (com quantidade)
+ * @param {string} uid
+ * @returns {Promise<{medId: string, movId: string}>}
+ */
+export async function criarMedicamentoComEntrada(med, mov, uid) {
+  if (!isDbAvailable()) {
+    const id = "dev-" + Math.random().toString(36).slice(2);
+    return { medId: id, movId: id };
+  }
+  const medId = push(ref(db, "medications")).key;
+  const movId = push(ref(db, "movements")).key;
+  await update(ref(db), {
+    [`medications/${medId}`]: {
+      ...med,
+      qtdAtual: mov.quantidade,
+      status: "ativo",
+      criadoEm: serverTimestamp(),
+      atualizadoPor: uid,
+    },
+    [`movements/${movId}`]: {
+      ...mov,
+      medicamentoId: medId,
+      criadoEm: serverTimestamp(),
+    },
+  });
+  return { medId, movId };
+}
+
+/**
  * Registra uma entrada no audit_log.
  * @param {Object} params
  * @param {string} params.uid

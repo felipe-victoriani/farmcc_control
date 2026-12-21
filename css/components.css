@@ -3123,3 +3123,180 @@ details[open] .collapsible-icon {
   border-right: 6px solid transparent;
   border-top: 6px solid #1f2937;
 }
+
+/* ---- Itens da movimentação (entrada, saída...) ---- */
+.mov-itens {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.mov-itens table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.mov-itens th {
+  padding: 8px;
+  text-align: left;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-2);
+  background: var(--color-surface-2);
+}
+.mov-itens td {
+  padding: 8px;
+  vertical-align: top;
+}
+.mov-itens .mov-item {
+  border-top: 1px solid var(--color-border);
+}
+.mov-itens .form-input,
+.mov-itens .form-select {
+  padding: 8px 10px;
+}
+.mov-itens .medication-stock-info {
+  padding-top: 17px;
+}
+.mov-item-situacao {
+  margin-top: 4px;
+  font-size: var(--text-sm);
+  color: var(--color-text-2);
+}
+.mov-item-situacao .btn-link,
+.lote-item .btn-link {
+  font-size: inherit;
+}
+.mov-novo-cadastro {
+  padding: var(--space-md);
+  background: var(--color-primary-dim);
+  border-radius: var(--radius-md);
+  /* Mostra que o cadastro abriu a partir desta linha */
+  animation: abrir-cadastro 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mov-novo-titulo {
+  margin-bottom: var(--space-sm);
+  font-weight: 600;
+}
+@keyframes abrir-cadastro {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.campos-extras {
+  margin-top: var(--space-md);
+}
+.campos-extras summary {
+  margin-bottom: var(--space-sm);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+/* No celular cada medicação vira um bloco, com o rótulo em cima do campo */
+@media (max-width: 720px) {
+  .mov-itens thead {
+    display: none;
+  }
+  .mov-itens table,
+  .mov-itens tbody,
+  .mov-itens tr:not(.hidden),
+  .mov-itens td {
+    display: block;
+    width: 100%;
+  }
+  .mov-itens td[data-rotulo]::before {
+    content: attr(data-rotulo);
+    display: block;
+    margin-bottom: 4px;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text-2);
+  }
+  .mov-itens .medication-stock-info {
+    padding-top: 8px;
+  }
+  .mov-item-remover {
+    text-align: right;
+  }
+}
+
+/* ---- Lotes no painel do Estoque ---- */
+.lote-lista {
+  margin: 0 0 var(--space-lg);
+  padding: 0;
+  list-style: none;
+}
+.lote-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.lote-item-pendente {
+  margin-top: var(--space-sm);
+  padding: 10px 12px;
+  background: var(--color-warning-dim);
+  border: 0;
+  border-radius: var(--radius-md);
+}
+.aviso-sem-lote {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+/* ---- Balanço mensal e BSPO: 9 colunas ---- */
+.balanco-table thead th {
+  white-space: normal;
+}
+.report-table.balanco-table thead th:nth-child(1) {
+  width: 20%;
+}
+.report-table.balanco-table thead th:nth-child(2) {
+  width: 7%;
+}
+.report-table.balanco-table thead th:nth-child(3) {
+  width: 11%;
+}
+.report-table.balanco-table thead th:nth-child(4) {
+  width: 13%;
+}
+.report-table.balanco-table thead th:nth-child(5) {
+  width: 10%;
+}
+.report-table.balanco-table thead th:nth-child(6) {
+  width: 9%;
+}
+.report-table.balanco-table thead th:nth-child(7) {
+  width: 10%;
+}
+.report-table.balanco-table thead th:nth-child(8) {
+  width: 9%;
+}
+.report-table.balanco-table thead th:nth-child(9) {
+  width: 11%;
+}
+.report-table.balanco-table :is(thead, tbody) :is(th, td):nth-child(n + 4):nth-child(-n + 8),
+.report-table.balanco-table tfoot td:nth-child(n + 2) {
+  text-align: right;
+}
+.balanco-table tfoot {
+  border-top: 2px solid var(--color-border);
+}
+.balanco-divergencias {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+@media print {
+  .report-table.balanco-table :is(th, td) {
+    padding: 5px 4px;
+    font-size: 10px;
+  }
+  .report-table.balanco-table th {
+    font-size: 8px;
+    letter-spacing: 0;
+  }
+}

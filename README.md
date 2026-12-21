@@ -170,8 +170,7 @@ Para popular o banco com dados de demonstração:
 - [ ] Dados da instituição preenchidos em Configurações
 - [ ] Certificado SSL ativo no domínio (obrigatório para Firebase Auth)
 - [ ] Domínio autorizado em Firebase Console → Authentication → Settings → Authorized domains
-- [ ] Regras de backup configuradas no Firebase Console
-- [ ] Plano Firebase Blaze ativo (necessário para backup automático)
+- [ ] Backup automático configurado e restauração testada (ver `BACKUP.md`)
 - [ ] Testar login, logout e redirecionamento de rotas
 - [ ] Testar controle de acesso por perfil
 - [ ] Verificar funcionamento offline (banco de dados com persistência)

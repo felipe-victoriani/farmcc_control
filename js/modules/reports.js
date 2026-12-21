@@ -8,6 +8,8 @@
 import { dbReadAll, dbRead, dbReadRange } from "../core/db.js";
 import { showToast } from "../shared/notifications.js";
 import { icon } from "../shared/icons.js";
+import { lotesVencendo } from "../shared/lotes.js";
+import { calcularBalanco } from "../shared/balanco.js";
 import {
   snapshotToArray,
   sortBy,
@@ -232,6 +234,79 @@ async function resolveRT() {
 }
 
 // ============================================================
+// PARTES COMUNS DO BALANÇO MENSAL E DO BSPO
+// ============================================================
+
+/** Linhas para o CSV. Anterior + Inicial + Entradas - Saídas - Perdas = Final */
+function dadosBalanco(rows) {
+  return rows.map((r) => ({
+    Medicamento: r.med.nome,
+    "DCB/DCI": r.med.dcb || "",
+    Lista: r.med.lista,
+    Lote: r.lote,
+    "Saldo Anterior": r.anterior,
+    "Saldo Inicial Informado": r.saldoInicial,
+    Entradas: r.entradas,
+    Saídas: r.saidas,
+    "Perdas/Desvios": r.perdas,
+    "Saldo Final": r.saldo,
+    Unidade: r.med.unidade || "",
+  }));
+}
+
+/** Só o BSPO tem linha de totais. */
+function tabelaBalanco(rows, comTotais = false) {
+  const total = (campo) =>
+    formatNumber(rows.reduce((soma, r) => soma + r[campo], 0));
+  const linhas = rows
+    .map(
+      (r) => `<tr>
+        <td><div class="cell-primary">${escapeHtml(r.med.nome)}</div>${r.med.dcb ? `<div class="cell-secondary">${escapeHtml(r.med.dcb)}</div>` : ""}</td>
+        <td><span class="badge ${badgeClassLista(r.med.lista)}">${escapeHtml(r.med.lista)}</span></td>
+        <td><code class="text-sm">${escapeHtml(r.lote)}</code></td>
+        <td>${formatNumber(r.anterior)}${r.saldoInicial ? `<div class="cell-secondary">+ ${formatNumber(r.saldoInicial)} inicial</div>` : ""}</td>
+        <td class="text-success fw-600">${formatNumber(r.entradas)}</td>
+        <td class="text-danger fw-600">${formatNumber(r.saidas)}</td>
+        <td class="text-warning">${r.perdas ? formatNumber(r.perdas) : "—"}</td>
+        <td class="fw-600">${formatNumber(r.saldo)}</td>
+        <td>${escapeHtml(r.med.unidade || "")}</td>
+      </tr>`,
+    )
+    .join("");
+  const temInicial = rows.some((r) => r.saldoInicial);
+  return `<table class="data-table report-table balanco-table">
+    <thead><tr><th>Medicamento / DCB</th><th>Lista</th><th>Lote</th><th>Saldo Anterior</th><th>Entradas</th><th>Saídas</th><th>Perdas/ Desvios</th><th>Saldo Final</th><th>Unidade</th></tr></thead>
+    <tbody>${linhas}</tbody>
+    ${comTotais ? `<tfoot><tr>
+      <td colspan="3"><strong>TOTAIS</strong></td>
+      <td class="fw-600">${total("anterior")}${temInicial ? `<div class="cell-secondary">+ ${total("saldoInicial")} inicial</div>` : ""}</td>
+      <td class="fw-600">${total("entradas")}</td>
+      <td class="fw-600">${total("saidas")}</td>
+      <td class="fw-600">${total("perdas")}</td>
+      <td class="fw-600">${total("saldo")}</td>
+      <td></td>
+    </tr></tfoot>` : ""}
+  </table>
+  ${temInicial ? '<p class="text-sm text-muted">Saldo inicial: estoque que já existia antes de ter lote registrado no sistema. Não é compra do período.</p>' : ""}`;
+}
+
+/** Aviso só na tela: este balanço não bate com o estoque de hoje. */
+function avisoDivergencias(divergencias) {
+  if (!divergencias.length) return "";
+  const itens = divergencias
+    .map(
+      (d) =>
+        `<li>${escapeHtml(d.nome)}: movimentações somam ${formatNumber(d.historico)}, estoque atual é ${formatNumber(d.estoque)}</li>`,
+    )
+    .join("");
+  return `<div class="alert alert-warning mb-3 no-print"><div>
+    <strong>Confira antes de imprimir.</strong> O estoque de hoje não bate com as movimentações destes controlados:
+    <ul class="balanco-divergencias">${itens}</ul>
+    Se houver saldo sem lote, resolva no Estoque em "Lotes e histórico".
+  </div></div>`;
+}
+
+// ============================================================
 // ABA 1: BALANÇO MENSAL (Port. 344/98 Art.58)
 // ============================================================
 
@@ -243,18 +318,12 @@ async function renderBalanco(mes, ano) {
     resolveRT(),
   ]);
 
-  const meds = snapshotToArray(rawMeds).filter(
-    (m) => m.lista && m.lista !== "normal",
+  const { linhas: rows, divergencias } = calcularBalanco(
+    snapshotToArray(rawMeds),
+    snapshotToArray(rawMovs),
+    new Date(ano, mes - 1, 1),
+    new Date(ano, mes, 1),
   );
-  const movs = snapshotToArray(rawMovs).filter((m) => {
-    const d = m.dataHora ? new Date(m.dataHora) : null;
-    return (
-      m.status !== "cancelado" &&
-      d &&
-      d.getMonth() + 1 === mes &&
-      d.getFullYear() === ano
-    );
-  });
 
   const rawSettings =
     (await dbRead("settings", "main").catch(() => ({}))) || {};
@@ -266,99 +335,7 @@ async function renderBalanco(mes, ano) {
   };
   const dataAtual = formatDate(Date.now());
 
-  // Agrupar por medicamento + lote
-  const lotesMap = new Map();
-
-  // Primeiro, coletar todos os lotes das movimentações
-  movs.forEach((m) => {
-    if (!m.medicamentoId) return;
-    const med = meds.find((x) => x.id === m.medicamentoId);
-    if (!med) return;
-
-    // Para cada medicamento em uma movimentação
-    const medications = Array.isArray(m.medications) ? m.medications : [];
-    medications.forEach((medItem) => {
-      const lote = medItem.numeroLote || "SEM LOTE";
-      const key = `${m.medicamentoId}_${lote}`;
-
-      if (!lotesMap.has(key)) {
-        lotesMap.set(key, {
-          med,
-          lote,
-          entradas: 0,
-          saidas: 0,
-          perdas: 0,
-          saldo: 0,
-        });
-      }
-
-      const item = lotesMap.get(key);
-      const qtd = Number(medItem.quantidade) || Number(m.quantidade) || 0;
-
-      if (["entrada", "devolucao"].includes(m.tipo)) {
-        item.entradas += qtd;
-      } else if (m.tipo === "saida") {
-        item.saidas += qtd;
-      } else if (["perda", "descarte"].includes(m.tipo)) {
-        item.perdas += qtd;
-      }
-    });
-
-    // Para movimentações antigas sem array medications
-    if (medications.length === 0 && m.numeroLote) {
-      const lote = m.numeroLote;
-      const key = `${m.medicamentoId}_${lote}`;
-
-      if (!lotesMap.has(key)) {
-        const med = meds.find((x) => x.id === m.medicamentoId);
-        if (!med) return;
-        lotesMap.set(key, {
-          med,
-          lote,
-          entradas: 0,
-          saidas: 0,
-          perdas: 0,
-          saldo: 0,
-        });
-      }
-
-      const item = lotesMap.get(key);
-      const qtd = Number(m.quantidade) || 0;
-
-      if (["entrada", "devolucao"].includes(m.tipo)) {
-        item.entradas += qtd;
-      } else if (m.tipo === "saida") {
-        item.saidas += qtd;
-      } else if (["perda", "descarte"].includes(m.tipo)) {
-        item.perdas += qtd;
-      }
-    }
-  });
-
-  // Calcular saldo (entradas - saídas - perdas)
-  const rows = Array.from(lotesMap.values())
-    .map((item) => {
-      item.saldo = item.entradas - item.saidas - item.perdas;
-      return item;
-    })
-    .filter((r) => r.entradas || r.saidas || r.perdas || r.saldo)
-    .sort((a, b) => {
-      const nameCompare = a.med.nome.localeCompare(b.med.nome);
-      if (nameCompare !== 0) return nameCompare;
-      return a.lote.localeCompare(b.lote);
-    });
-
-  reportData = rows.map((r) => ({
-    Medicamento: r.med.nome,
-    "DCB/DCI": r.med.dcb || "",
-    Lista: r.med.lista,
-    Lote: r.lote,
-    Entradas: r.entradas,
-    Saídas: r.saidas,
-    "Perdas/Desvios": r.perdas,
-    "Saldo Atual": r.saldo,
-    Unidade: r.med.unidade || "",
-  }));
+  reportData = dadosBalanco(rows);
 
   content.innerHTML = `
     <div class="report-document" id="report-printable">
@@ -374,25 +351,11 @@ async function renderBalanco(mes, ano) {
         </div>
       </div>
 
+      ${avisoDivergencias(divergencias)}
       ${
         !rows.length
-          ? `<div class="alert alert-info">Nenhuma movimentação de controlados no período.</div>`
-          : `<table class="data-table report-table"><thead><tr><th>Medicamento / DCB</th><th>Lista</th><th>Lote</th><th>Entradas</th><th>Saídas</th><th>Perdas/Desvios</th><th>Saldo Atual</th><th>Unidade</th></tr></thead><tbody>${rows
-              .map((r) => {
-                const nome = `<div class="cell-primary">${escapeHtml(r.med.nome)}</div>`;
-                const dcb = r.med.dcb
-                  ? `<div class="cell-secondary">${escapeHtml(r.med.dcb)}</div>`
-                  : "";
-                const lista = `<span class="badge ${badgeClassLista(r.med.lista)}">${r.med.lista}</span>`;
-                const lote = `<code class="text-sm">${escapeHtml(r.lote)}</code>`;
-                const entradas = formatNumber(r.entradas);
-                const saidas = formatNumber(r.saidas);
-                const perdas = r.perdas ? formatNumber(r.perdas) : "—";
-                const saldo = formatNumber(r.saldo);
-                const unidade = escapeHtml(r.med.unidade || "");
-                return `<tr><td>${nome}${dcb}</td><td>${lista}</td><td>${lote}</td><td class="text-success fw-600">${entradas}</td><td class="text-danger fw-600">${saidas}</td><td class="text-warning">${perdas}</td><td class="fw-600">${saldo}</td><td>${unidade}</td></tr>`;
-              })
-              .join("")}</tbody></table>`
+          ? `<div class="alert alert-info">Nenhum controlado em estoque ou movimentado no período.</div>`
+          : tabelaBalanco(rows)
       }
 
       <div class="report-footer-signature print-block">
@@ -445,115 +408,19 @@ async function renderBSPO(trimestre, ano) {
     resolveRT(),
   ]);
 
-  const meds = snapshotToArray(rawMeds).filter(
-    (m) => m.lista && !["", "normal"].includes(m.lista),
+  const { linhas: rows, divergencias } = calcularBalanco(
+    snapshotToArray(rawMeds),
+    snapshotToArray(rawMovs),
+    new Date(ano, meses[0] - 1, 1),
+    new Date(ano, meses[2], 1),
   );
-  const movs = snapshotToArray(rawMovs).filter((m) => {
-    const d = m.dataHora ? new Date(m.dataHora) : null;
-    return (
-      m.status !== "cancelado" &&
-      d &&
-      d.getFullYear() === ano &&
-      meses.includes(d.getMonth() + 1)
-    );
-  });
 
   const rawSettings =
     (await dbRead("settings", "main").catch(() => ({}))) || {};
   const nomeRT = rt.nome || "—";
   const crfRT = rt.crf || "—";
 
-  // Agrupar por medicamento + lote
-  const lotesMap = new Map();
-
-  // Coletar todos os lotes das movimentações
-  movs.forEach((m) => {
-    if (!m.medicamentoId) return;
-    const med = meds.find((x) => x.id === m.medicamentoId);
-    if (!med) return;
-
-    const medications = Array.isArray(m.medications) ? m.medications : [];
-    medications.forEach((medItem) => {
-      const lote = medItem.numeroLote || "SEM LOTE";
-      const key = `${m.medicamentoId}_${lote}`;
-
-      if (!lotesMap.has(key)) {
-        lotesMap.set(key, {
-          med,
-          lote,
-          entradas: 0,
-          saidas: 0,
-          perdas: 0,
-          saldo: 0,
-        });
-      }
-
-      const item = lotesMap.get(key);
-      const qtd = Number(medItem.quantidade) || Number(m.quantidade) || 0;
-
-      if (["entrada", "devolucao"].includes(m.tipo)) {
-        item.entradas += qtd;
-      } else if (m.tipo === "saida") {
-        item.saidas += qtd;
-      } else if (["perda", "descarte"].includes(m.tipo)) {
-        item.perdas += qtd;
-      }
-    });
-
-    // Para movimentações antigas sem array medications
-    if (medications.length === 0 && m.numeroLote) {
-      const lote = m.numeroLote;
-      const key = `${m.medicamentoId}_${lote}`;
-
-      if (!lotesMap.has(key)) {
-        const med = meds.find((x) => x.id === m.medicamentoId);
-        if (!med) return;
-        lotesMap.set(key, {
-          med,
-          lote,
-          entradas: 0,
-          saidas: 0,
-          perdas: 0,
-          saldo: 0,
-        });
-      }
-
-      const item = lotesMap.get(key);
-      const qtd = Number(m.quantidade) || 0;
-
-      if (["entrada", "devolucao"].includes(m.tipo)) {
-        item.entradas += qtd;
-      } else if (m.tipo === "saida") {
-        item.saidas += qtd;
-      } else if (["perda", "descarte"].includes(m.tipo)) {
-        item.perdas += qtd;
-      }
-    }
-  });
-
-  const rows = Array.from(lotesMap.values())
-    .map((item) => {
-      item.saldo = item.entradas - item.saidas - item.perdas;
-      return item;
-    })
-    .filter((r) => r.entradas || r.saidas || r.perdas || r.saldo)
-    .sort((a, b) => {
-      const nameCompare = a.med.nome.localeCompare(b.med.nome);
-      if (nameCompare !== 0) return nameCompare;
-      return a.lote.localeCompare(b.lote);
-    });
-
-  reportData = rows.map((r) => ({
-    Medicamento: r.med.nome,
-    "DCB/DCI": r.med.dcb || "",
-    Lista: r.med.lista,
-    Lote: r.lote,
-    Entradas: r.entradas,
-    Saídas: r.saidas,
-    "Perdas/Desvios": r.perdas,
-    "Saldo Atual": r.saldo,
-    Unidade: r.med.unidade || "",
-  }));
+  reportData = dadosBalanco(rows);
 
   content.innerHTML = `
     <div class="report-document" id="report-printable">
@@ -570,27 +437,11 @@ async function renderBSPO(trimestre, ano) {
           <div><span class="label">Emissão:</span> <strong>${formatDate(Date.now())}</strong></div>
         </div>
       </div>
+      ${avisoDivergencias(divergencias)}
       ${
         !rows.length
-          ? `<div class="alert alert-info">Nenhuma movimentação de controlados no trimestre.</div>`
-          : `<table class="data-table report-table"><thead><tr><th>Medicamento / DCB</th><th>Lista</th><th>Lote</th><th>Entradas</th><th>Saídas</th><th>Perdas/Desvios</th><th>Saldo Atual</th><th>Unidade</th></tr></thead><tbody>${rows
-              .map((r) => {
-                const nome = `<div class="cell-primary">${escapeHtml(r.med.nome)}</div>`;
-                const dcb = r.med.dcb
-                  ? `<div class="cell-secondary">${escapeHtml(r.med.dcb)}</div>`
-                  : "";
-                const lista = `<span class="badge ${badgeClassLista(r.med.lista)}">${r.med.lista}</span>`;
-                const lote = `<code class="text-sm">${escapeHtml(r.lote)}</code>`;
-                const entradas = formatNumber(r.entradas);
-                const saidas = formatNumber(r.saidas);
-                const perdas = r.perdas ? formatNumber(r.perdas) : "—";
-                const saldo = formatNumber(r.saldo);
-                const unidade = escapeHtml(r.med.unidade || "");
-                return `<tr><td>${nome}${dcb}</td><td>${lista}</td><td>${lote}</td><td class="text-success fw-600">${entradas}</td><td class="text-danger fw-600">${saidas}</td><td class="text-warning">${perdas}</td><td class="fw-600">${saldo}</td><td>${unidade}</td></tr>`;
-              })
-              .join(
-                "",
-              )}</tbody><tfoot><tr style="border-top:2px solid var(--color-border)"><td colspan="3"><strong>TOTAIS</strong></td><td class="fw-600 text-success">${formatNumber(rows.reduce((s, r) => s + r.entradas, 0))}</td><td class="fw-600 text-danger">${formatNumber(rows.reduce((s, r) => s + r.saidas, 0))}</td><td class="fw-600 text-warning">${formatNumber(rows.reduce((s, r) => s + r.perdas, 0))}</td><td class="fw-600">${formatNumber(rows.reduce((s, r) => s + r.saldo, 0))}</td><td></td></tr></tfoot></table>`
+          ? `<div class="alert alert-info">Nenhum controlado em estoque ou movimentado no trimestre.</div>`
+          : tabelaBalanco(rows, true)
       }
       <div class="report-footer-signature print-block">
         <p class="text-sm text-muted">BSPO deve ser entregue ao SNGPC e à Vigilância Sanitária local até o prazo legal. Conservar por mínimo 5 anos (Port. 344/98 Art. 58).</p>
@@ -720,11 +571,21 @@ async function renderConsumo(mes, ano) {
 
 async function renderValidades() {
   const content = document.getElementById("report-content");
-  const raw = await dbReadAll("medications");
-  const meds = snapshotToArray(raw).filter(
-    (m) => m.validade && m.status === "ativo",
-  );
-  const sorted = sortBy(meds, "validade");
+  const [rawMeds, rawMovs] = await Promise.all([
+    dbReadAll("medications"),
+    dbReadAll("movements"),
+  ]);
+  // Uma linha por LOTE com saldo, do que vence primeiro ao último
+  const sorted = lotesVencendo(
+    snapshotToArray(rawMeds),
+    snapshotToArray(rawMovs),
+    Infinity,
+  ).map(({ med, lote }) => ({
+    ...med,
+    lote: lote.numeroLote,
+    validade: lote.validade,
+    qtdLote: lote.saldo,
+  }));
 
   reportData = sorted.map((m) => ({
     Medicamento: m.nome,
@@ -734,7 +595,7 @@ async function renderValidades() {
     Validade: formatDate(m.validade),
     "Dias Restantes": diasRestantes(m.validade),
     Status: classificarValidade(m.validade),
-    "Qtd. Atual": m.qtdAtual ?? 0,
+    "Qtd. no Lote": m.qtdLote,
     Unidade: m.unidade || "",
   }));
 
@@ -776,7 +637,7 @@ async function renderValidades() {
             <th>Lote</th>
             <th>Validade</th>
             <th>Dias Rest.</th>
-            <th class="text-right">Qtd. Atual</th>
+            <th class="text-right">Qtd. no lote</th>
             <th>Unidade</th>
           </tr>
         </thead>
@@ -788,7 +649,7 @@ async function renderValidades() {
                 const dias = diasRestantes(m.validade);
                 const cls =
                   dias < 0 ? "row-critical" : dias <= 30 ? "row-warning" : "";
-                return `<tr class="${cls}"><td>${escapeHtml(m.nome)}</td><td><span class="badge ${badgeClassLista(m.lista)}">${m.lista}</span></td><td>${escapeHtml(m.lote || "—")}</td><td>${formatDate(m.validade)}</td><td>${textoDiasRestantes(dias)}</td><td class="text-right">${formatNumber(m.qtdAtual ?? 0)}</td><td>${escapeHtml(m.unidade || "")}</td></tr>`;
+                return `<tr class="${cls}"><td>${escapeHtml(m.nome)}</td><td><span class="badge ${badgeClassLista(m.lista)}">${m.lista}</span></td><td>${escapeHtml(m.lote || "—")}</td><td>${formatDate(m.validade)}</td><td>${textoDiasRestantes(dias)}</td><td class="text-right">${formatNumber(m.qtdLote)}</td><td>${escapeHtml(m.unidade || "")}</td></tr>`;
               })
               .join("") ||
             '<tr><td colspan="7" class="text-muted text-center">Nenhum item vencido ou próximo do vencimento.</td></tr>'

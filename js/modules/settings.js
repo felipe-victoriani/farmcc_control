@@ -8,10 +8,14 @@ import { getSessionProfile } from "../core/auth.js";
 import { showToast } from "../shared/notifications.js";
 import { maskCNPJ, escapeHtml, friendlyError } from "../shared/utils.js";
 import { icon } from "../shared/icons.js";
+import { situacaoBackup } from "../shared/backup-status.js";
 
 export async function renderSettingsModule() {
   const main = document.getElementById("app-main");
   const settings = (await dbRead("settings", "main").catch(() => ({}))) || {};
+  const backup = situacaoBackup(
+    await dbRead("settings", "backup").catch(() => null),
+  );
 
   main.innerHTML = `
   <section class="module-section">
@@ -58,6 +62,16 @@ export async function renderSettingsModule() {
             <button type="submit" class="btn btn-primary">${icon("check", "icon icon-sm")} Salvar Configurações</button>
           </div>
         </form>
+      </div>
+    </div>
+    <div class="card mt-3" style="max-width:700px">
+      <div class="card-header"><h2 class="card-title">Backup automático</h2></div>
+      <div class="card-body">
+        <div class="alert ${backup.ok ? "alert-success" : "alert-warning"}">
+          ${icon(backup.ok ? "checkCircle" : "alertTriangle", "icon icon-sm")}
+          <span><strong>${escapeHtml(backup.titulo)}.</strong> ${escapeHtml(backup.texto)}</span>
+        </div>
+        <p class="form-hint">O backup roda todo dia em um computador da clínica, cifrado. Como configurar e restaurar: arquivo BACKUP.md do projeto.</p>
       </div>
     </div>
   </section>

@@ -8,6 +8,7 @@ import { dbReadAll, dbRead } from "../core/db.js";
 import { getSessionProfile } from "../core/auth.js";
 import { showToast } from "../shared/notifications.js";
 import { icon } from "../shared/icons.js";
+import { lotesVencendo } from "../shared/lotes.js";
 import { snapshotToArray, formatDate, escapeHtml } from "../shared/utils.js";
 
 // ============================================================
@@ -215,16 +216,13 @@ async function buildChecklist() {
     );
 
     // 9. Medicamentos vencidos em estoque
-    const vencidos = meds.filter((m) => {
-      if (!m.validade || m.status !== "ativo") return false;
-      return new Date(m.validade) < new Date();
-    });
+    const vencidos = lotesVencendo(meds, movs, -1);
     add(
       "Nenhum medicamento vencido em estoque",
       vencidos.length === 0,
       vencidos.length === 0
-        ? "Nenhum medicamento vencido."
-        : `${vencidos.length} medicamento(s) VENCIDO(S) em estoque!`,
+        ? "Nenhum lote vencido com saldo."
+        : `${vencidos.length} lote(s) VENCIDO(S) em estoque!`,
       "Port. 344/98 Art. 58 §2",
     );
 

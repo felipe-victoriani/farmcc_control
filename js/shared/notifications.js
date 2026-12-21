@@ -3,6 +3,7 @@
  * @description Sistema de toasts, alertas de validade/estoque e badge de notificações.
  */
 
+import { lotesVencendo } from "./lotes.js";
 import { dbReadAll } from "../core/db.js";
 import { snapshotToArray, diasRestantes } from "./utils.js";
 
@@ -107,43 +108,29 @@ function getToastContainer() {
  */
 
 /**
- * Verifica medicamentos próximos ao vencimento.
- * @returns {Promise<Alert[]>}
+ * Lotes com saldo vencidos ou a vencer em até 90 dias.
+ * A validade é do LOTE e fica na movimentação de entrada, não no cadastro.
+ * @param {Object[]} meds
+ * @param {Object[]} movs
+ * @returns {Alert[]}
  */
-export async function checkExpiryAlerts() {
-  const data = await dbReadAll("medications");
-  if (!data) return [];
-
-  const meds = snapshotToArray(data);
-  const alerts = [];
-
-  for (const med of meds) {
-    if (!med.validade || med.status === "inativo") continue;
-    const dias = diasRestantes(med.validade);
-    if (dias <= 90) {
-      alerts.push({
-        type: "expiry",
-        severity: dias < 0 ? "critical" : dias <= 30 ? "urgent" : "warning",
-        medId: med.id,
-        nome: med.nome,
-        lote: med.lote || "—",
-        diasRestantes: dias,
-      });
-    }
-  }
-
-  return alerts.sort((a, b) => a.diasRestantes - b.diasRestantes);
+export function checkExpiryAlerts(meds, movs) {
+  return lotesVencendo(meds, movs, 90).map(({ med, lote, dias }) => ({
+    type: "expiry",
+    severity: dias < 0 ? "critical" : dias <= 30 ? "urgent" : "warning",
+    medId: med.id,
+    nome: med.nome,
+    lote: lote.numeroLote || "—",
+    diasRestantes: dias,
+  }));
 }
 
 /**
  * Verifica medicamentos com estoque abaixo do mínimo.
- * @returns {Promise<Alert[]>}
+ * @param {Object[]} meds
+ * @returns {Alert[]}
  */
-export async function checkStockAlerts() {
-  const data = await dbReadAll("medications");
-  if (!data) return [];
-
-  const meds = snapshotToArray(data);
+export function checkStockAlerts(meds) {
   const alerts = [];
 
   for (const med of meds) {
@@ -170,10 +157,13 @@ export async function checkStockAlerts() {
  * @returns {Promise<{expiry: Alert[], stock: Alert[], total: number}>}
  */
 export async function checkAllAlerts() {
-  const [expiry, stock] = await Promise.all([
-    checkExpiryAlerts(),
-    checkStockAlerts(),
+  const [rawMeds, rawMovs] = await Promise.all([
+    dbReadAll("medications"),
+    dbReadAll("movements"),
   ]);
+  const meds = snapshotToArray(rawMeds);
+  const expiry = checkExpiryAlerts(meds, snapshotToArray(rawMovs));
+  const stock = checkStockAlerts(meds);
   return { expiry, stock, total: expiry.length + stock.length };
 }
 

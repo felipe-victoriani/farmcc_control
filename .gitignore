@@ -9,6 +9,9 @@ serviceAccountKey*.json
 firebase-admin-key.json
 js/core/firebase-config-local.js
 
+# Backups do banco (dados de pacientes, mesmo cifrados)
+*.fccb
+
 # Logs e temporários
 *.log
 npm-debug.log*

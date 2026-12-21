@@ -38,20 +38,8 @@ import { formatDate, escapeHtml } from "../shared/utils.js";
 
   const profile = getSessionProfile();
 
-  // Alertas de validade/estoque na entrada
-  try {
-    const alerts = await checkAllAlerts();
-    updateAlertBadges(alerts.total);
-    // Só interrompe o login com um modal quando há algo realmente crítico/urgente —
-    // alertas de baixa severidade ficam disponíveis sob demanda (sino no header)
-    // para não gerar fadiga de alerta em quem loga várias vezes por plantão.
-    if (getCriticalAlerts(alerts).length > 0) showAlertsModal(alerts);
-  } catch {
-    /* silencioso */
-  }
-
   // Roteamento inicial
-  routeTo(location.hash.slice(1) || "dashboard");
+  const primeiraRota = routeTo(location.hash.slice(1) || "dashboard");
   window.addEventListener("hashchange", () =>
     routeTo(location.hash.slice(1) || "dashboard"),
   );
@@ -68,6 +56,27 @@ import { formatDate, escapeHtml } from "../shared/utils.js";
 
   // Sinalizar que o app está pronto (remove tela de loading em app.html)
   document.dispatchEvent(new CustomEvent("app:ready"));
+
+  // Alertas de validade/estoque na entrada
+  try {
+    const alerts = await checkAllAlerts();
+    updateAlertBadges(alerts.total);
+    // Só interrompe o login com um modal quando há algo realmente crítico/urgente —
+    // alertas de baixa severidade ficam disponíveis sob demanda (sino no header)
+    // para não gerar fadiga de alerta em quem loga várias vezes por plantão.
+    // Espera a tela abrir: routeTo fecha qualquer modal aberto e escondia este.
+    // Uma vez por sessão, para não repetir a cada recarga da página.
+    await primeiraRota;
+    if (
+      getCriticalAlerts(alerts).length > 0 &&
+      !sessionStorage.getItem("farmacc:alertasVistos")
+    ) {
+      sessionStorage.setItem("farmacc:alertasVistos", "1");
+      showAlertsModal(alerts);
+    }
+  } catch {
+    /* silencioso */
+  }
 })();
 
 // ============================================================
@@ -78,7 +87,7 @@ async function routeTo(route) {
   dbUnlistenAll();
   // Fecha qualquer <dialog> nativo ainda aberto antes de trocar de módulo.
   // Como a navegação troca #app-main via innerHTML, um modal aberto (ex.:
-  // "Novo Medicamento") seria removido do DOM sem passar por close() —
+  // "Registrar Entrada") seria removido do DOM sem passar por close() —
   // isso pode deixar o documento preso no estado inert do modal (sem
   // scroll, mesmo depois do conteúdo antigo ter sumido). Também cobre
   // modais fora de #app-main, como o de alertas críticos.

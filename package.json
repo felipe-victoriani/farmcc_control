@@ -11,6 +11,9 @@
   },
   "scripts": {
     "test": "vitest run",
+    "backup": "node scripts/backup.mjs",
+    "backup:configurar": "node scripts/backup.mjs --configurar",
+    "backup:restaurar": "node scripts/restaurar-backup.mjs",
     "test:rules": "firebase emulators:exec --only database --project demo-farmacc \"node tests/rules.test.mjs\""
   }
 }

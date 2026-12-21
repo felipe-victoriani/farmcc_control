@@ -274,6 +274,8 @@ export async function loginUser(email, password) {
  * Efetua logout do usuário atual.
  */
 export async function logoutUser() {
+  // Próximo login (talvez de outra pessoa) volta a mostrar os alertas críticos
+  sessionStorage.removeItem("farmacc:alertasVistos");
   try {
     if (session.user && session.profile) {
       await auditLog({
