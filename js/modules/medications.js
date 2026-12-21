@@ -870,6 +870,7 @@ export async function recalcularEstoqueGeral() {
   const movs = snapshotToArray(rawMovs).filter((m) => m.status !== "cancelado");
 
   const mudancas = [];
+  const negativos = [];
   for (const med of meds) {
     const movsDoMed = movs.filter((m) => m.medicamentoId === med.id);
     const entradas = movsDoMed
@@ -880,9 +881,20 @@ export async function recalcularEstoqueGeral() {
       .reduce((soma, m) => soma + (Number(m.quantidade) || 0), 0);
     const estoqueCalculado = entradas - saidas;
 
-    if (estoqueCalculado !== (med.qtdAtual || 0)) {
+    if (estoqueCalculado < 0) {
+      // Mais saídas que entradas no histórico: não há saldo certo a aplicar
+      negativos.push(med.nome);
+    } else if (estoqueCalculado !== (med.qtdAtual || 0)) {
       mudancas.push({ med, de: med.qtdAtual || 0, para: estoqueCalculado });
     }
+  }
+
+  if (negativos.length > 0) {
+    showToast(
+      "warning",
+      `${negativos.length} item(ns) não recalculado(s)`,
+      `O histórico tem mais saídas que entradas em: ${negativos.slice(0, 5).join(", ")}${negativos.length > 5 ? "…" : ""}. Registre as entradas que faltam ou corrija pelo inventário.`,
+    );
   }
 
   if (mudancas.length === 0) {

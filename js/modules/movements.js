@@ -1370,6 +1370,20 @@ function setupMovementsListeners() {
         showToast("warning", "Cancelamento abortado.", "Motivo não informado.");
         return;
       }
+      // Cancelar uma entrada/devolução tira do estoque: se o saldo atual não
+      // cobre, o cancelamento deixaria o saldo negativo. Barra antes de gravar.
+      if (["entrada", "devolucao"].includes(mov.tipo)) {
+        const medAtual = await dbRead("medications", mov.medicamentoId);
+        const saldo = Number(medAtual?.qtdAtual) || 0;
+        if (saldo < Number(mov.quantidade)) {
+          showToast(
+            "error",
+            "Cancelamento bloqueado",
+            `O saldo atual de ${mov.medicamentoNome || "o medicamento"} é ${formatNumber(saldo)}, menor que os ${formatNumber(mov.quantidade)} desta entrada (parte já foi usada). Registre a perda/descarte correspondente ou corrija pelo inventário.`,
+          );
+          return;
+        }
+      }
       try {
         // 1) Marcar como cancelado PRIMEIRO. A regra do banco recusa cancelar
         //    o que já está cancelado, então se dois usuários cancelarem ao

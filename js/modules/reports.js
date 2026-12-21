@@ -5,7 +5,7 @@
  * Validades, Perdas/Desvios, Trilha de Auditoria.
  */
 
-import { dbReadAll, dbRead } from "../core/db.js";
+import { dbReadAll, dbRead, dbReadRange } from "../core/db.js";
 import { showToast } from "../shared/notifications.js";
 import { icon } from "../shared/icons.js";
 import {
@@ -890,7 +890,10 @@ async function renderPerdas(mes, ano) {
 
 async function renderAuditoria(mes, ano) {
   const content = document.getElementById("report-content");
-  const raw = await dbReadAll("audit_log");
+  // Só o mês pedido (a auditoria cresce rápido; ler tudo ficaria pesado)
+  const inicioMes = new Date(ano, mes - 1, 1).getTime();
+  const fimMes = new Date(ano, mes, 1).getTime() - 1;
+  const raw = await dbReadRange("audit_log", "timestamp", inicioMes, fimMes);
   const logs = snapshotToArray(raw)
     .filter((l) => {
       const d = l.timestamp ? new Date(l.timestamp) : null;

@@ -996,7 +996,7 @@ async function printSurgicalDayProntuario() {
       </div>
 
       <div class="prontuario-legal">
-        Documento gerado pelo FarmaCC Pro • ${formatDateTime(Date.now())} • Em conformidade com Port. 344/98, RDC 873/2024 e RDC 204/2017
+        Documento gerado pelo FarmaCC Pro • ${formatDateTime(Date.now())} • Apoio ao cumprimento da Port. 344/98, RDC 873/2024 e RDC 204/2017
       </div>
 
       <script>

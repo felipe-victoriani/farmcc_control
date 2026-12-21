@@ -28,7 +28,7 @@
         ".validate": "data.exists() || newData.hasChildren(['nome','lista','unidade','qtdAtual'])",
         "qtdAtual": {
           ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' || root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT') && data.parent().exists()",
-          ".validate": "newData.isNumber()"
+          ".validate": "newData.isNumber() && newData.val() >= 0"
         },
         "atualizadoEm": {
           ".write": "auth != null && root.child('users').child(auth.uid).child('ativo').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'ADMIN' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO_RT' || root.child('users').child(auth.uid).child('role').val() == 'FARMACEUTICO' || root.child('users').child(auth.uid).child('role').val() == 'TECNICO_FARMACIA' || root.child('users').child(auth.uid).child('role').val() == 'MEDICO_ANESTESISTA' || root.child('users').child(auth.uid).child('role').val() == 'ENFERMEIRO_RT') && data.parent().exists()"

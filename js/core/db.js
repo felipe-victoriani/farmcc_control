@@ -16,6 +16,8 @@ import {
   orderByChild,
   equalTo,
   limitToLast,
+  startAt,
+  endAt,
   onValue,
   off,
   serverTimestamp,
@@ -27,7 +29,11 @@ import {
 const isDbAvailable = () => db !== null;
 
 // Constantes de configuração
-const DEFAULT_QUERY_LIMIT = 1000; // Limite padrão para prevenir queries muito grandes
+// Sem limite por padrão: relatórios legais (BSPO, balanço), histórico de lote e
+// recálculo de estoque precisam do histórico COMPLETO. Corte silencioso em N
+// registros gerava relatório incompleto sem aviso. Use `limit` só em telas de
+// "últimos eventos", ou dbReadRange para buscar um período.
+const DEFAULT_QUERY_LIMIT = Infinity;
 
 // ============================================================
 // OPERAÇÕES GENÉRICAS CRUD
@@ -49,10 +55,10 @@ export async function dbCreate(path, data) {
 
 /**
  * Lê todos os registros de um caminho.
- * ATENÇÃO: Por segurança e performance, usa limite padrão de 1000 registros.
- * Para queries sem limite, passe explicitamente limit=Infinity (não recomendado).
+ * Por padrão lê TUDO. Passe `limit` apenas quando só os N mais recentes
+ * interessam (ex.: tela de últimos eventos da auditoria).
  * @param {string} path
- * @param {number} [limit=1000] - Máximo de registros (padrão: 1000)
+ * @param {number} [limit=Infinity] - Máximo de registros
  * @returns {Promise<Object|null>}
  */
 export async function dbReadAll(path, limit = DEFAULT_QUERY_LIMIT) {
@@ -120,6 +126,23 @@ export async function dbDelete(path, id) {
 export async function dbQueryByField(path, field, value) {
   if (!isDbAvailable()) return null;
   const q = query(ref(db, path), orderByChild(field), equalTo(value));
+  const snap = await get(q);
+  return snap.exists() ? snap.val() : null;
+}
+
+/**
+ * Lê os registros cujo campo está entre `inicio` e `fim` (inclusive).
+ * Exige `.indexOn` do campo nas regras. Os valores devem ser do mesmo tipo
+ * gravado no banco (número para timestamp, texto ISO para dataHora).
+ * @param {string} path
+ * @param {string} field
+ * @param {number|string} inicio
+ * @param {number|string} fim
+ * @returns {Promise<Object|null>}
+ */
+export async function dbReadRange(path, field, inicio, fim) {
+  if (!isDbAvailable()) return null;
+  const q = query(ref(db, path), orderByChild(field), startAt(inicio), endAt(fim));
   const snap = await get(q);
   return snap.exists() ? snap.val() : null;
 }
@@ -379,11 +402,15 @@ export async function decrementarEstoque(medId, quantidade, uid) {
 }
 
 /**
- * Ajusta o estoque sem validar saldo mínimo.
- * Uso exclusivo: reversão de movimentações canceladas.
- * Permite estoque negativo temporário (será ajustado em inventário).
+ * Ajusta o estoque somando `delta` (estornos e cancelamentos).
+ * O saldo nunca fica negativo: a regra do banco recusa, e aqui a operação é
+ * barrada antes com "Estoque insuficiente".
  * @param {number} delta - positivo soma, negativo subtrai
  */
 export async function ajustarEstoque(medId, delta, uid) {
-  return alterarEstoqueAtomico(medId, (atual) => atual + delta, uid);
+  return alterarEstoqueAtomico(
+    medId,
+    (atual) => (atual + delta < 0 ? null : atual + delta),
+    uid,
+  );
 }

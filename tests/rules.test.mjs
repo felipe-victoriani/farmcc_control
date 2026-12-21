@@ -45,6 +45,8 @@ t("farmacêutico não cancela (só ADMIN/RT)", () => no(update(ref(as("farm"), "
 t("RT cancela com motivo", () => ok(update(ref(as("rt"), "movements/mv1"), { status: "cancelado", canceladoPor: "rt", canceladoEm: 1, motivoCancelamento: "lançamento errado", atualizadoEm: serverTimestamp() })));
 t("movimentação já cancelada NÃO é cancelada de novo", () => no(update(ref(as("admin"), "movements/mv1"), { status: "cancelado", canceladoPor: "admin", canceladoEm: 2, motivoCancelamento: "de novo" })));
 t("anestesista baixa estoque via transação", () => ok(runTransaction(ref(as("med"), "medications/m1/qtdAtual"), (q) => (q ?? 0) - 1)));
+t("saldo negativo recusado (gravação direta)", () => no(set(ref(as("tec"), "medications/m1/qtdAtual"), -3)));
+t("saldo negativo recusado (via transação)", () => no(runTransaction(ref(as("med"), "medications/m1/qtdAtual"), () => -1)));
 t("técnico grava metadados de estoque", () => ok(update(ref(as("tec"), "medications/m1"), { atualizadoEm: serverTimestamp(), atualizadoPor: "tec" })));
 t("técnico NÃO edita cadastro do medicamento", () => no(update(ref(as("tec"), "medications/m1"), { nome: "x" })));
 t("técnico cria medicamento", () => ok(set(ref(as("tec"), "medications/m2"), { nome: "Dipirona", lista: "-", unidade: "amp", qtdAtual: 0 })));

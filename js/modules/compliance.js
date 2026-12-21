@@ -167,13 +167,13 @@ async function buildChecklist() {
     );
 
     // 5. Trilha de auditoria ativa
-    const rawAudit = await dbReadAll("audit_log").catch(() => null);
+    const rawAudit = await dbReadAll("audit_log", 1000).catch(() => null);
     const audits = snapshotToArray(rawAudit);
     add(
       "Trilha de auditoria com registros",
       audits.length > 0,
       audits.length > 0
-        ? `${audits.length} evento(s) auditado(s).`
+        ? `${audits.length >= 1000 ? "1.000+" : audits.length} evento(s) auditado(s).`
         : "Nenhum registro de auditoria.",
       "LGPD / RDC 204/17",
     );
